@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'直播录制 · ' + ${title}">直播录制</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg(v=3)}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/favicon-32.png(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script th:src="@{/js/common.js}" defer></script>
+    <script th:src="@{/js/settings.js}" defer></script>
+</head>
+<body>
+
+<header class="topbar" th:fragment="nav(active)">
+    <div class="container topbar-inner">
+        <a class="brand" th:href="@{/}">
+            <span class="brand-mark">Z</span>
+            <span class="brand-text">直播录制</span>
+        </a>
+        <nav class="nav">
+            <a th:href="@{/}" th:classappend="${active == 'tasks'} ? 'active'">任务监控</a>
+            <a th:href="@{/history}" th:classappend="${active == 'files'} ? 'active'">录制文件</a>
+        </nav>
+        <button class="settings-btn" id="settings-btn" type="button" title="设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.98 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.98a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.98 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 8.98a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"></path>
+            </svg>
+            <span>设置</span>
+        </button>
+    </div>
+</header>
+
+<div class="banner hidden" id="ffmpeg-banner" th:fragment="banner">
+    <div class="container">
+        <strong id="banner-title">环境提示</strong>
+        <span id="banner-text"></span>
+    </div>
+</div>
+
+<div class="modal-backdrop hidden" id="settings-modal" th:fragment="settings">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-head">
+            <h2 id="settings-title">设置</h2>
+            <button class="icon-btn" type="button" id="settings-close" aria-label="关闭">×</button>
+        </div>
+        <form id="settings-form">
+            <div class="form-row">
+                <label for="setting-output-format">录制文件格式</label>
+                <select id="setting-output-format">
+                    <option value="AUTO">跟随直播流（FLV / TS）</option>
+                    <option value="MP4">MP4</option>
+                    <option value="FLV">FLV</option>
+                    <option value="TS">TS</option>
+                </select>
+                <p class="hint">使用流复制封装，不重新编码。修改后仅对新的录制生效。</p>
+            </div>
+            <div class="form-row">
+                <label for="setting-file-name-template">录制文件名</label>
+                <input id="setting-file-name-template" maxlength="200" autocomplete="off" spellcheck="false"
+                       placeholder="{主播名称}-{日期}-{时间}">
+                <p class="hint">
+                    默认 {主播名称}-{日期}-{时间}。可用占位符：{主播名称}、{日期}（yyyyMMdd）、
+                    {时间}（HHmmss）、{房间号}、{平台}；扩展名自动添加。
+                </p>
+            </div>
+            <div class="form-row">
+                <label for="setting-bili-cookie">B站 Cookie</label>
+                <textarea id="setting-bili-cookie" rows="3" autocomplete="off"
+                          placeholder="SESSDATA=...; bili_jct=..."></textarea>
+                <p class="hint" id="setting-bili-hint">留空时使用环境变量 BILI_COOKIE。原画 / 蓝光通常需要登录 Cookie。</p>
+            </div>
+            <div class="form-row">
+                <label for="setting-douyin-cookie">抖音 Cookie</label>
+                <textarea id="setting-douyin-cookie" rows="3" autocomplete="off"
+                          placeholder="ttwid=...; odin_tt=..."></textarea>
+                <p class="hint" id="setting-douyin-hint">留空时自动获取 ttwid；遇到风控可填写浏览器 Cookie。</p>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" type="button" id="settings-cancel">取消</button>
+                <button class="btn primary" type="submit" id="settings-submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-backdrop centered hidden" id="confirm-modal" th:fragment="confirm">
+    <div class="modal confirm" role="alertdialog" aria-modal="true"
+         aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <div class="confirm-body">
+            <span class="confirm-icon danger" id="confirm-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+                    <path d="M12 9v4"></path>
+                    <path d="M12 17h.01"></path>
+                </svg>
+            </span>
+            <div class="confirm-copy">
+                <h2 id="confirm-title">确认操作</h2>
+                <p id="confirm-message"></p>
+            </div>
+        </div>
+        <div class="confirm-actions">
+            <button class="btn" type="button" id="confirm-cancel">取消</button>
+            <button class="btn danger-solid" type="button" id="confirm-ok">确定</button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

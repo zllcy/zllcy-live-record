@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('录制文件')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('files')}"></header>
+<div th:replace="~{fragments/layout :: banner}"></div>
+<div th:replace="~{fragments/layout :: settings}"></div>
+<div th:replace="~{fragments/layout :: confirm}"></div>
+
+<main class="container">
+    <section class="page-head">
+        <div>
+            <h1>录制文件</h1>
+            <p class="muted page-desc">录制文件保留在本机录制目录中，支持在线下载、单个或批量删除。</p>
+        </div>
+        <div class="head-actions">
+            <span class="refresh-hint" id="refresh-hint"></span>
+            <button class="btn danger" id="batch-delete-btn" type="button" disabled>批量删除</button>
+            <button class="btn" id="refresh-btn" type="button">刷新</button>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="toolbar">
+            <select id="filter-platform" aria-label="平台">
+                <option value="">全部平台</option>
+                <option value="BILIBILI">B站</option>
+                <option value="DOUYIN">抖音</option>
+            </select>
+            <select id="filter-status" aria-label="状态">
+                <option value="">全部状态</option>
+                <option value="RECORDING">录制中</option>
+                <option value="COMPLETED">已完成</option>
+                <option value="STOPPED">已停止</option>
+                <option value="FAILED">失败</option>
+                <option value="INTERRUPTED">已中断</option>
+            </select>
+            <input id="filter-keyword" autocomplete="off" placeholder="搜索主播、标题或文件名">
+            <span class="toolbar-count" id="file-count"></span>
+        </div>
+        <div class="table-wrap">
+            <table class="file-table">
+                <thead>
+                <tr>
+                    <th class="select-col"><input type="checkbox" id="select-all-files" aria-label="全选可删除文件"></th>
+                    <th>开始时间</th>
+                    <th>直播间</th>
+                    <th>直播标题 / 文件</th>
+                    <th>时长</th>
+                    <th>大小</th>
+                    <th>状态</th>
+                    <th class="actions-col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="file-tbody">
+                <tr>
+                    <td colspan="8" class="empty">加载中…</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div class="modal-backdrop centered hidden" id="preview-modal">
+    <div class="modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div class="modal-head preview-head">
+            <div class="preview-heading">
+                <span class="preview-kicker">录制预览</span>
+                <h2 id="preview-title">视频预览</h2>
+                <p class="preview-sub" id="preview-sub"></p>
+            </div>
+            <button class="icon-btn" type="button" id="preview-close" aria-label="关闭预览">×</button>
+        </div>
+        <div class="preview-player">
+            <video id="preview-video" controls playsinline preload="metadata"></video>
+            <div class="preview-state" id="preview-loading" role="status" aria-live="polite">
+                <span class="preview-spinner spinner" aria-hidden="true"></span>
+                <strong id="preview-loading-title">正在准备预览</strong>
+                <p id="preview-loading-text">首次打开 FLV / TS 文件需要转换为 MP4，请稍候…</p>
+            </div>
+            <div class="preview-state preview-state-error hidden" id="preview-error" role="alert">
+                <span class="preview-error-icon" aria-hidden="true">!</span>
+                <strong>无法预览此视频</strong>
+                <p id="preview-error-text"></p>
+            </div>
+        </div>
+        <div class="preview-foot">
+            <span class="preview-meta" id="preview-meta"></span>
+            <a class="btn tiny action-download" id="preview-download" href="#">下载文件</a>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/history.js}" defer></script>
+</body>
+</html>

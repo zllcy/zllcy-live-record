@@ -1,0 +1,51 @@
+server:
+  port: ${SERVER_PORT:6868}
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: zllcy-live-record
+  thymeleaf:
+    cache: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # 静态资源不缓存，前端更新后普通刷新即可生效
+          no-store: true
+          no-cache: true
+  threads:
+    virtual:
+      enabled: true
+
+app:
+  # 任务与录制记录保存为 JSON 文件，容器部署时随 data 目录挂载即可
+  data-file: ${DATA_FILE:./data/live-record.json}
+  # 录制文件根目录
+  record-dir: ${RECORD_DIR:./data/records}
+  # 本机 Windows 安装路径，Linux/Docker 环境用 FFMPEG_PATH 覆盖，例如 /usr/bin/ffmpeg
+  ffmpeg-path: "${FFMPEG_PATH:D:/Software/ffmpeg-7.0.2-full_build/bin/ffmpeg.exe}"
+  monitor:
+    # 扫描是本地内存操作，可以频繁一些；真实接口检测默认 30 秒一次，避免平台风控
+    scan-interval-ms: ${MONITOR_SCAN_INTERVAL_MS:5000}
+    initial-delay-ms: ${MONITOR_INITIAL_DELAY_MS:5000}
+    check-interval-ms: ${MONITOR_CHECK_INTERVAL_MS:30000}
+    auto-start-cooldown-ms: ${MONITOR_START_COOLDOWN_MS:30000}
+    offline-confirm-count: ${MONITOR_OFFLINE_CONFIRM_COUNT:2}
+    max-parallel-checks: ${MONITOR_MAX_PARALLEL_CHECKS:8}
+  bilibili:
+    # 填写完整 Cookie（至少包含 SESSDATA）才能获取原画/蓝光等更高清晰度
+    cookie: ${BILI_COOKIE:}
+  douyin:
+    # 留空会自动获取 ttwid；接口风控严重时可以手动配置浏览器 Cookie
+    cookie: ${DOUYIN_COOKIE:}
+  recording:
+    stop-grace-ms: ${RECORDING_STOP_GRACE_MS:8000}
+
+logging:
+  level:
+    root: INFO
+    com.zllcy.liverecord: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

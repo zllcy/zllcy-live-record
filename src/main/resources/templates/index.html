@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('任务监控')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('tasks')}"></header>
+<div th:replace="~{fragments/layout :: banner}"></div>
+<div th:replace="~{fragments/layout :: settings}"></div>
+<div th:replace="~{fragments/layout :: confirm}"></div>
+
+<main class="container">
+    <section class="page-head">
+        <div>
+            <h1>任务监控</h1>
+            <p class="muted page-desc">添加 B站 / 抖音直播间，开播后自动录制，文件原样保存为 FLV / TS。</p>
+        </div>
+        <div class="head-actions">
+            <span class="refresh-hint" id="refresh-hint"></span>
+            <button class="btn" id="refresh-btn" type="button">刷新</button>
+            <button class="btn primary" id="add-task-btn" type="button">+ 添加任务</button>
+        </div>
+    </section>
+
+    <section class="stats">
+        <div class="stat">
+            <span class="stat-label">监控任务</span>
+            <span class="stat-value" id="stat-total">–</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">正在直播</span>
+            <span class="stat-value accent-green" id="stat-live">–</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">正在录制</span>
+            <span class="stat-value accent-red" id="stat-recording">–</span>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table class="task-table">
+                <thead>
+                <tr>
+                    <th>直播间</th>
+                    <th>状态</th>
+                    <th>清晰度</th>
+                    <th>自动录制</th>
+                    <th>最近检测</th>
+                    <th class="actions-col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="task-tbody">
+                <tr>
+                    <td colspan="6" class="empty">加载中…</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div class="modal-backdrop hidden" id="task-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+            <h2 id="modal-title">添加任务</h2>
+            <button class="icon-btn" type="button" id="modal-close" aria-label="关闭">×</button>
+        </div>
+        <form id="task-form">
+            <div class="form-row" id="platform-row">
+                <label for="task-platform">平台</label>
+                <select id="task-platform">
+                    <option value="BILIBILI">B站</option>
+                    <option value="DOUYIN">抖音</option>
+                </select>
+            </div>
+            <div class="form-row" id="room-row">
+                <label for="task-room">直播间</label>
+                <input id="task-room" autocomplete="off"
+                       placeholder="粘贴直播间链接或输入房间号，例如 https://live.bilibili.com/6">
+                <p class="hint">支持完整链接、短链接（b23.tv / v.douyin.com）和纯数字房间号。</p>
+            </div>
+            <div class="form-row">
+                <label for="task-quality">清晰度</label>
+                <select id="task-quality"></select>
+                <p class="hint" id="quality-hint"></p>
+            </div>
+            <div class="form-row">
+                <label for="task-name">显示名称（可选）</label>
+                <input id="task-name" maxlength="100" autocomplete="off" placeholder="留空则显示主播昵称">
+            </div>
+            <div class="form-row">
+                <label for="task-remark">备注（可选）</label>
+                <input id="task-remark" maxlength="255" autocomplete="off" placeholder="例如：赛事官方直播间">
+            </div>
+            <div class="form-row checkbox-row">
+                <label class="check"><input type="checkbox" id="task-auto" checked> 开播后自动录制</label>
+                <label class="check"><input type="checkbox" id="task-enabled" checked> 启用监控</label>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" type="button" id="modal-cancel">取消</button>
+                <button class="btn primary" type="submit" id="task-submit">添加</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:src="@{/js/index.js}" defer></script>
+</body>
+</html>

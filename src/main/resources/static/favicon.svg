@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" role="img" aria-label="直播录制">
+    <defs>
+        <linearGradient id="brand-gradient" x1="0" y1="0" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#4f6bff"/>
+            <stop offset="1" stop-color="#8b5cf6"/>
+        </linearGradient>
+    </defs>
+    <rect width="30" height="30" rx="9" fill="url(#brand-gradient)"/>
+    <path d="M9.5 9.5H20.5V11.8L14 18.2H20.5V20.5H9.5V18.2L16 11.8H9.5Z" fill="#ffffff"/>
+</svg>
