@@ -14,6 +14,7 @@
 - 启动时自动把异常退出的录制标记为「已中断」，避免状态残留
 - 任务与录制记录保存在单个 JSON 文件中，无需安装数据库
 - 页面、接口与静态资源禁止浏览器缓存，前端更新后普通刷新即可获取最新版本
+- 提供 Dockerfile 与 docker-compose，镜像内置 ffmpeg，数据目录可直接挂载持久化
 
 ## 环境要求
 
@@ -47,6 +48,103 @@ java -jar target/zllcy-live-record-1.0.0.jar
 
 ```bash
 mvn spring-boot:run
+```
+
+## Docker 部署
+
+镜像内置 JDK 21 与 ffmpeg，运行时不依赖宿主机环境。部署相关文件都在 `deploy/` 目录：`Dockerfile`、`docker-compose.yml`（本地构建）、`docker-compose.nas.yml`（NAS）、`docker-entrypoint.sh`。
+
+项目根目录的 `data/` 会挂载为容器的 `/app/data`，JSON 数据、录制文件和预览缓存都在其中。
+
+```bash
+# 构建并启动（在项目根目录执行）
+docker compose -f deploy/docker-compose.yml up -d --build
+
+# 查看日志
+docker compose -f deploy/docker-compose.yml logs -f
+
+# 停止（数据保留在 ./data）
+docker compose -f deploy/docker-compose.yml down
+```
+
+启动后访问 <http://localhost:6868>。
+
+### 使用已发布镜像
+
+镜像已发布到 Docker Hub：
+
+- <https://hub.docker.com/r/zllcy/zllcy-live-record>
+- `zllcy/zllcy-live-record:latest`（推荐，每次启动检查更新）
+- `zllcy/zllcy-live-record:1.0.0`（固定版本）
+
+不需要源码或本地构建时，可参考 `deploy/docker-compose.nas.yml`。该 compose 使用 `latest` 标签并设置了 `pull_policy: always`，每次执行 `up -d` 都会重新拉取最新镜像。需要固定版本时，把镜像标签改回 `1.0.0` 并删除 `pull_policy: always`。
+
+当前发布镜像为 `linux/amd64` 架构；ARM 设备请参考下方 buildx 命令自行构建。
+
+### NAS 部署
+
+`deploy/docker-compose.nas.yml` 按 NAS 的 `/volume3/docker/...` 路径编写，可直接复制到 NAS 使用：
+
+- `/volume3/docker/zllcy-live-record/data`：JSON 配置与预览缓存
+- `/volume3/docker/zllcy-live-record/video`：录制文件
+- 默认访问端口：`6868`
+
+```bash
+mkdir -p /volume3/docker/zllcy-live-record/{data,video}
+docker compose -f deploy/docker-compose.nas.yml up -d
+```
+
+NAS compose 使用 `latest` 并设置 `pull_policy: always`，每次执行 `up -d` 都会拉取最新镜像。旧版 Docker Compose 不支持 `pull_policy` 时，使用：
+
+```bash
+docker compose pull
+docker compose -f deploy/docker-compose.nas.yml up -d
+```
+
+如果宿主机端口被占用，修改 compose 中 `6868:6868` 左侧的端口。
+
+容器启动时会自动修正 `data` 与录制目录的权限。如果页面仍提示「录制目录不可写」，可在 NAS 上手动把目录归属改为容器内应用用户（UID / GID 均为 `10001`），再重启容器：
+
+```bash
+sudo chown -R 10001:10001 /volume3/docker/zllcy-live-record/data /volume3/docker/zllcy-live-record/video
+docker compose -f docker-compose.nas.yml up -d
+```
+
+启动日志出现 `[entrypoint] 警告: 无法修改录制目录权限` 时，通常表示挂载目录为只读，或 NAS 的 ACL 限制了容器执行 `chown`。
+
+说明：
+
+- 修改代码后重新执行 `docker compose -f deploy/docker-compose.yml up -d --build` 即可更新。
+- 端口映射在 `deploy/docker-compose.yml` 中，默认 `6868:6868`；如果宿主机端口被占用，改冒号左侧即可。
+- 国内网络无法拉取 Docker Hub 基础镜像时，在 `deploy/` 下创建 `.env` 并写入 `BASE_REGISTRY=docker.m.daocloud.io`（当前工作区已生成该文件，且不会提交到 Git）。如需改回 Docker Hub，把该值改为 `docker.io` 或删除 `.env`。直接使用 `docker build` 时可传 `--build-arg BASE_REGISTRY=docker.m.daocloud.io`。
+- B站 / 抖音 Cookie 可以直接在页面「设置」中填写，保存在 `./data/live-record.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` 的注释后重启。
+- 容器启动时会自动修正挂载目录权限并以非 root 用户运行应用。
+- 服务本身没有登录鉴权，不建议直接暴露到公网；如需公网访问，请放在带访问控制的反向代理之后。
+- 停止容器会向应用发送 SIGTERM，应用会先结束正在进行的 ffmpeg 录制，compose 中已预留 15 秒停止时间。
+
+### 发布镜像
+
+构建完成后可以推送到自己的镜像仓库，例如 Docker Hub：
+
+```bash
+docker build -f deploy/Dockerfile \
+  --build-arg BASE_REGISTRY=docker.m.daocloud.io \
+  -t <dockerhub用户名>/zllcy-live-record:1.0.0 .
+docker tag <dockerhub用户名>/zllcy-live-record:1.0.0 <dockerhub用户名>/zllcy-live-record:latest
+docker login
+docker push <dockerhub用户名>/zllcy-live-record:1.0.0
+docker push <dockerhub用户名>/zllcy-live-record:latest
+```
+
+推送到 Docker Hub 的镜像本身与基础镜像来源无关，其他机器拉取运行不受影响。
+
+需要同时支持 amd64 / arm64 时使用 buildx：
+
+```bash
+docker buildx build -f deploy/Dockerfile \
+  --platform linux/amd64,linux/arm64 \
+  --build-arg BASE_REGISTRY=docker.m.daocloud.io \
+  -t <dockerhub用户名>/zllcy-live-record:1.0.0 --push .
 ```
 
 ## 配置
@@ -146,13 +244,17 @@ src/main/java/com/zllcy/liverecord
 src/main/resources
 ├── templates/    # Thymeleaf 页面
 └── static/       # CSS / JS
+deploy/
+├── Dockerfile
+├── docker-compose.yml       # 本地源码构建
+├── docker-compose.nas.yml   # NAS 部署（使用已发布镜像）
+└── docker-entrypoint.sh
 ```
 
-## 后续部署
+## 容器化说明
 
-Docker 部署暂未加入。容器化时注意：
-
-- 基础镜像需安装 ffmpeg，并设置 `FFMPEG_PATH=/usr/bin/ffmpeg`
-- 挂载 `/app/data`，保证 JSON 数据与录制文件持久化
-- 时区按需设置 `TZ=Asia/Shanghai`
-- 抖音接口有风控，建议配置 `DOUYIN_COOKIE`
+- 运行镜像基于 `eclipse-temurin:21-jre-jammy`，通过 apt 安装 ffmpeg，`FFMPEG_PATH` 默认为 `/usr/bin/ffmpeg`。
+- 构建阶段使用 Maven 官方镜像，首次构建需要下载依赖，之后可复用 Docker 层缓存。
+- `/app/data` 通过 volume 持久化；备份时复制宿主机对应的 `data/` 目录即可。
+- 时区默认 `Asia/Shanghai`，可在 compose 中修改 `TZ`。
+- 抖音接口有风控，建议配置 `DOUYIN_COOKIE`。

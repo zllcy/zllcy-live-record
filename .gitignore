@@ -1,6 +1,8 @@
 target/
 # JSON 数据与录制文件
 data/
+# 本地 Docker 构建参数（可能包含 Cookie 等敏感配置）
+.env
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

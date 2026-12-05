@@ -1,0 +1,12 @@
+target
+data
+.env
+deploy/.env
+deploy/docker-compose*.yml
+.git
+.gitignore
+.idea
+*.iml
+.vscode
+*.log
+README.md

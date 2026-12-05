@@ -1,0 +1,31 @@
+services:
+  live-record:
+    # 已发布的镜像；NAS 为 ARM 架构时需要另行构建 arm64 镜像
+    image: zllcy/zllcy-live-record:latest
+    # 每次 docker compose up 都重新拉取最新镜像
+    pull_policy: always
+    container_name: zllcy-live-record
+    ports:
+      - "6868:6868"
+    volumes:
+      # 配置、预览缓存
+      - /volume3/docker/zllcy-live-record/data:/app/data
+      # 录制文件
+      - /volume3/docker/zllcy-live-record/video:/app/video
+    environment:
+      - TZ=Asia/Shanghai
+      - SERVER_PORT=6868
+      - DATA_FILE=/app/data/live-record.json
+      - RECORD_DIR=/app/video
+      - FFMPEG_PATH=/usr/bin/ffmpeg
+      # B站 Cookie，页面设置留空时使用
+      # - BILI_COOKIE=
+      # 抖音 Cookie，留空时自动获取 ttwid
+      # - DOUYIN_COOKIE=
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

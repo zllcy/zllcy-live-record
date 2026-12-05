@@ -1,0 +1,35 @@
+name: zllcy-live-record
+
+services:
+  live-record:
+    build:
+      # 构建上下文是项目根目录，Dockerfile 位于 deploy 目录
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        # 默认 Docker Hub；国内可在 deploy/.env 中设置 BASE_REGISTRY=docker.m.daocloud.io
+        BASE_REGISTRY: ${BASE_REGISTRY:-docker.io}
+    image: zllcy-live-record:1.0.0
+    container_name: zllcy-live-record
+    restart: unless-stopped
+    ports:
+      - "6868:6868"
+    environment:
+      TZ: Asia/Shanghai
+      SERVER_PORT: "6868"
+      DATA_FILE: /app/data/live-record.json
+      RECORD_DIR: /app/data/records
+      FFMPEG_PATH: /usr/bin/ffmpeg
+      # B站 Cookie，页面设置留空时使用
+      # BILI_COOKIE: ""
+      # 抖音 Cookie，留空时自动获取 ttwid
+      # DOUYIN_COOKIE: ""
+    volumes:
+      # JSON 数据、录制文件与预览缓存都保存在项目根目录的 data/ 中
+      - ../data:/app/data
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
