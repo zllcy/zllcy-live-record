@@ -142,6 +142,9 @@ public class VideoPreviewService {
         if (file.getStatus() == RecordStatus.RECORDING || recordingManager.isRecordingFile(file.getId())) {
             throw new ApiException(HttpStatus.CONFLICT, "录制进行中，暂不能预览");
         }
+        if (file.getStatus() == RecordStatus.PROCESSING) {
+            throw new ApiException(HttpStatus.CONFLICT, "文件正在转换为 MP4，暂不能预览");
+        }
         if (file.getRelativePath() == null || file.getRelativePath().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "非法的文件路径");
         }

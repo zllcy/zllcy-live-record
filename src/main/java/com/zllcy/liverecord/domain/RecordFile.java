@@ -25,6 +25,12 @@ public class RecordFile {
     /** 相对于录制根目录的路径，使用 / 分隔。 */
     private String relativePath;
 
+    /**
+     * MP4 输出时，先按直播流原始封装录制的临时文件路径；
+     * 转封装完成后清空。普通 FLV / TS 录制始终为 null。
+     */
+    private String intermediatePath;
+
     private long fileSize;
 
     private Instant startedAt;
@@ -99,6 +105,14 @@ public class RecordFile {
 
     public void setRelativePath(String relativePath) {
         this.relativePath = relativePath;
+    }
+
+    public String getIntermediatePath() {
+        return intermediatePath;
+    }
+
+    public void setIntermediatePath(String intermediatePath) {
+        this.intermediatePath = intermediatePath;
     }
 
     public long getFileSize() {

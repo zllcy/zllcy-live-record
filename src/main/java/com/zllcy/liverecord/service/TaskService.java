@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -227,13 +228,17 @@ public class TaskService {
         ActiveRecording active = recordingManager.getActive(task.getId());
         RecordingView recordingView = null;
         if (active != null) {
+            // 录制期间展示磁盘上实际写入的文件；MP4 输出时这里是原始封装的临时文件
+            Path outputPath = active.getOutputPath();
+            String relativePath = recordingManager.getRecordRoot().relativize(outputPath)
+                    .toString().replace('\\', '/');
             recordingView = new RecordingView(
                     active.getRecordFileId(),
                     active.getStartedAt(),
                     Math.max(0, Duration.between(active.getStartedAt(), Instant.now()).getSeconds()),
                     active.currentSize(),
-                    active.getOutputPath().getFileName().toString(),
-                    active.getRelativePath());
+                    outputPath.getFileName().toString(),
+                    relativePath);
         }
         String displayName = firstNonBlank(task.getName(), task.getStreamerName(), "房间 " + task.getRoomId());
         return new TaskView(

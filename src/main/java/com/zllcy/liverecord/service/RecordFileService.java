@@ -57,8 +57,16 @@ public class RecordFileService {
         if (file.getStatus() == RecordStatus.RECORDING || recordingManager.isRecordingFile(id)) {
             throw new ApiException(HttpStatus.CONFLICT, "录制进行中，无法删除文件");
         }
+        if (file.getStatus() == RecordStatus.PROCESSING) {
+            throw new ApiException(HttpStatus.CONFLICT, "文件正在转换为 MP4，无法删除");
+        }
         try {
             Files.deleteIfExists(recordingManager.resolveRelative(file.getRelativePath()));
+            String intermediate = file.getIntermediatePath();
+            if (intermediate != null && !intermediate.isBlank()
+                    && !intermediate.equals(file.getRelativePath())) {
+                Files.deleteIfExists(recordingManager.resolveRelative(intermediate));
+            }
         } catch (IOException e) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "删除文件失败: " + e.getMessage());
         }
@@ -108,6 +116,12 @@ public class RecordFileService {
 
     public ResponseEntity<Resource> download(long id) {
         RecordFile file = requireFile(id);
+        if (file.getStatus() == RecordStatus.RECORDING || recordingManager.isRecordingFile(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "录制进行中，暂不能下载");
+        }
+        if (file.getStatus() == RecordStatus.PROCESSING) {
+            throw new ApiException(HttpStatus.CONFLICT, "文件正在转换为 MP4，暂不能下载");
+        }
         Path path;
         try {
             path = recordingManager.resolveRelative(file.getRelativePath());
@@ -139,6 +153,15 @@ public class RecordFileService {
         ActiveRecording active = recordingManager.findActiveByFileId(file.getId());
         boolean recording = active != null || file.getStatus() == RecordStatus.RECORDING;
         long size = active != null ? active.currentSize() : file.getFileSize();
+        // MP4 输出在录制期间实际写入的是原始封装临时文件，展示时要与磁盘保持一致
+        String fileName = file.getFileName();
+        String relativePath = file.getRelativePath();
+        if (active != null) {
+            Path current = active.getOutputPath();
+            fileName = current.getFileName().toString();
+            relativePath = recordingManager.getRecordRoot().relativize(current)
+                    .toString().replace('\\', '/');
+        }
         return new FileView(
                 file.getId(),
                 file.getTaskId(),
@@ -147,8 +170,8 @@ public class RecordFileService {
                 file.getRoomId(),
                 file.getStreamerName(),
                 file.getRoomTitle(),
-                file.getFileName(),
-                file.getRelativePath(),
+                fileName,
+                relativePath,
                 size,
                 file.getStartedAt(),
                 file.getEndedAt(),

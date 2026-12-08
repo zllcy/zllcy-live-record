@@ -43,7 +43,7 @@
     }
 
     function durationOf(file) {
-        if (file.recording && file.startedAt) {
+        if (file.status === 'RECORDING' && file.startedAt) {
             const started = new Date(file.startedAt).getTime();
             if (!Number.isNaN(started)) {
                 return Math.max(0, Math.floor((Date.now() - started) / 1000));
@@ -52,8 +52,16 @@
         return file.durationSeconds;
     }
 
+    function isProcessing(file) {
+        return file.status === 'PROCESSING';
+    }
+
+    function isBusy(file) {
+        return file.recording || isProcessing(file);
+    }
+
     function isSelectable(file) {
-        return !file.recording && !deleting.has(file.id) && !batchDeleting;
+        return !isBusy(file) && !deleting.has(file.id) && !batchDeleting;
     }
 
     function updateSelectionControls() {
@@ -99,8 +107,11 @@
     }
 
     async function openPreview(file) {
-        if (!file || file.recording) {
-            toast('录制进行中，暂不能预览', 'error', '暂不能预览');
+        if (!file || isBusy(file)) {
+            const message = isProcessing(file)
+                ? '文件正在转换为 MP4，请稍候再试'
+                : '录制进行中，暂不能预览';
+            toast(message, 'error', '暂不能预览');
             return;
         }
         if (previewController) {
@@ -171,6 +182,7 @@
     function statusBadge(file) {
         const map = {
             RECORDING: '<span class="badge recording"><span class="pulse"></span>录制中</span>',
+            PROCESSING: '<span class="badge busy"><span class="spinner"></span>转换中</span>',
             COMPLETED: '<span class="badge completed">已完成</span>',
             STOPPED: '<span class="badge stopped">已停止</span>',
             FAILED: '<span class="badge failed">失败</span>',
@@ -189,8 +201,8 @@
         const checked = selected.has(file.id);
         const selectable = isSelectable(file);
         const canDelete = selectable;
-        const canPreview = !file.recording && !busy && !batchDeleting;
-        const durationAttr = file.recording && file.startedAt
+        const canPreview = !isBusy(file) && !busy && !batchDeleting;
+        const durationAttr = file.status === 'RECORDING' && file.startedAt
             ? ' data-started-at="' + esc(file.startedAt) + '"'
             : '';
         return '<tr class="' + (checked ? 'selected' : '') + '">'
@@ -209,7 +221,9 @@
             + '<td><div class="row-actions">'
             + '<button class="btn tiny action-preview" type="button" data-action="preview" data-id="' + file.id + '"'
             + (canPreview ? '' : ' disabled') + '>预览</button>'
-            + '<a class="btn tiny action-download" href="/api/files/' + file.id + '/download">下载</a>'
+            + (isBusy(file)
+                ? '<button class="btn tiny action-download" type="button" disabled>下载</button>'
+                : '<a class="btn tiny action-download" href="/api/files/' + file.id + '/download">下载</a>')
             + '<button class="btn tiny action-delete" type="button" data-action="delete" data-id="' + file.id + '"'
             + (canDelete ? '' : ' disabled') + '>'
             + (busy ? spinner() + '删除中' : '删除') + '</button>'
@@ -266,7 +280,7 @@
         try {
             files = await api('/api/files');
             const selectableIds = new Set(files.filter(function (file) {
-                return !file.recording;
+                return !isBusy(file);
             }).map(function (file) {
                 return file.id;
             }));
@@ -382,7 +396,7 @@
         const confirmed = await confirmAction({
             title: '批量删除录制文件',
             message: '将删除选中的 ' + targets.length + ' 个文件，文件会从磁盘移除，无法恢复。'
-                + '录制中的文件不会被删除。',
+                + '录制中或转换中的文件不会被删除。',
             confirmText: '删除 ' + targets.length + ' 个'
         });
         if (!confirmed) {
