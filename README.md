@@ -2,6 +2,12 @@
 
 > 基于 Spring Boot 3 + JDK 21 的 B站 / 抖音直播监控与录制服务，前后端不分离，开箱即用。
 
+## 界面预览
+
+| 任务监控 | 添加任务 |
+| :---: | :---: |
+| ![任务监控](docs/images/task-monitor.png) | ![添加任务](docs/images/add-task.png) |
+
 ## 功能
 
 - 添加 B站、抖音直播间（支持完整链接、分享文案、短链接、房间号）
@@ -118,7 +124,7 @@ docker compose -f docker-compose.nas.yml up -d
 
 - 修改代码后重新执行 `docker compose -f deploy/docker-compose.yml up -d --build` 即可更新。
 - 端口映射在 `deploy/docker-compose.yml` 中，默认 `6868:6868`；如果宿主机端口被占用，改冒号左侧即可。
-- 国内网络无法拉取 Docker Hub 基础镜像时，在 `deploy/` 下创建 `.env` 并写入 `BASE_REGISTRY=docker.m.daocloud.io`（当前工作区已生成该文件，且不会提交到 Git）。如需改回 Docker Hub，把该值改为 `docker.io` 或删除 `.env`。直接使用 `docker build` 时可传 `--build-arg BASE_REGISTRY=docker.m.daocloud.io`。
+- 国内网络无法拉取 Docker Hub 基础镜像时，在 `deploy/` 下创建 `.env` 并写入 `BASE_REGISTRY=docker.m.daocloud.io`。如需改回 Docker Hub，把该值改为 `docker.io` 或删除 `.env`。直接使用 `docker build` 时可传 `--build-arg BASE_REGISTRY=docker.m.daocloud.io`。
 - B站 / 抖音 Cookie 可以直接在页面「设置」中填写，保存在 `./data/settings.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` 的注释后重启。
 - 容器启动时会自动修正挂载目录权限并以非 root 用户运行应用。
 - 服务本身没有登录鉴权，不建议直接暴露到公网；如需公网访问，请放在带访问控制的反向代理之后。
