@@ -47,7 +47,7 @@ set FFMPEG_PATH=D:\Software\ffmpeg-7.0.2-full_build\bin\ffmpeg.exe
 mvn -DskipTests package
 
 # 运行
-java -jar target/zllcy-live-record-1.0.0.jar
+java -jar target/zllcy-live-record-v1.0.0.jar
 ```
 
 浏览器打开 <http://localhost:6868>。
@@ -83,9 +83,9 @@ docker compose -f deploy/docker-compose.yml down
 
 - <https://hub.docker.com/r/zllcy/zllcy-live-record>
 - `zllcy/zllcy-live-record:latest`（推荐，每次启动检查更新）
-- `zllcy/zllcy-live-record:1.0.0`（固定版本）
+- `zllcy/zllcy-live-record:v1.0.0`（固定版本）
 
-不需要源码或本地构建时，可参考 `deploy/docker-compose.nas.yml`。该 compose 使用 `latest` 标签并设置了 `pull_policy: always`，每次执行 `up -d` 都会重新拉取最新镜像。需要固定版本时，把镜像标签改回 `1.0.0` 并删除 `pull_policy: always`。
+不需要源码或本地构建时，可参考 `deploy/docker-compose.nas.yml`。该 compose 使用 `latest` 标签并设置了 `pull_policy: always`，每次执行 `up -d` 都会重新拉取最新镜像。需要固定版本时，把镜像标签改回 `v1.0.0` 并删除 `pull_policy: always`。
 
 当前发布镜像为 `linux/amd64` 架构；ARM 设备请参考下方 buildx 命令自行构建。
 
@@ -137,10 +137,10 @@ docker compose -f docker-compose.nas.yml up -d
 ```bash
 docker build -f deploy/Dockerfile \
   --build-arg BASE_REGISTRY=docker.m.daocloud.io \
-  -t <dockerhub用户名>/zllcy-live-record:1.0.0 .
-docker tag <dockerhub用户名>/zllcy-live-record:1.0.0 <dockerhub用户名>/zllcy-live-record:latest
+  -t <dockerhub用户名>/zllcy-live-record:v1.0.0 .
+docker tag <dockerhub用户名>/zllcy-live-record:v1.0.0 <dockerhub用户名>/zllcy-live-record:latest
 docker login
-docker push <dockerhub用户名>/zllcy-live-record:1.0.0
+docker push <dockerhub用户名>/zllcy-live-record:v1.0.0
 docker push <dockerhub用户名>/zllcy-live-record:latest
 ```
 
@@ -152,7 +152,7 @@ docker push <dockerhub用户名>/zllcy-live-record:latest
 docker buildx build -f deploy/Dockerfile \
   --platform linux/amd64,linux/arm64 \
   --build-arg BASE_REGISTRY=docker.m.daocloud.io \
-  -t <dockerhub用户名>/zllcy-live-record:1.0.0 --push .
+  -t <dockerhub用户名>/zllcy-live-record:v1.0.0 --push .
 ```
 
 ## 配置

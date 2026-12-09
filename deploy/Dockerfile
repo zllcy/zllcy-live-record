@@ -17,7 +17,7 @@ FROM ${BASE_REGISTRY}/library/eclipse-temurin:21-jre-jammy
 
 LABEL org.opencontainers.image.title="zllcy-live-record" \
       org.opencontainers.image.description="Bilibili / Douyin live recording service" \
-      org.opencontainers.image.version="1.0.0"
+      org.opencontainers.image.version="v1.0.0"
 
 ENV TZ=Asia/Shanghai \
     LANG=C.UTF-8 \
@@ -34,7 +34,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /build/target/zllcy-live-record-1.0.0.jar /app/app.jar
+COPY --from=build /build/target/zllcy-live-record-v1.0.0.jar /app/app.jar
 COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /app/data \

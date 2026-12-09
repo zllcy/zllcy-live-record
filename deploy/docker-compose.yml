@@ -9,7 +9,7 @@ services:
       args:
         # 默认 Docker Hub；国内可在 deploy/.env 中设置 BASE_REGISTRY=docker.m.daocloud.io
         BASE_REGISTRY: ${BASE_REGISTRY:-docker.io}
-    image: zllcy-live-record:1.0.0
+    image: zllcy-live-record:v1.0.0
     container_name: zllcy-live-record
     restart: unless-stopped
     ports:
