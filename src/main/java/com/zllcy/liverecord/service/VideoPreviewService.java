@@ -1,11 +1,12 @@
 package com.zllcy.liverecord.service;
 
 import com.zllcy.liverecord.config.AppProperties;
-import com.zllcy.liverecord.domain.RecordFile;
-import com.zllcy.liverecord.domain.RecordStatus;
 import com.zllcy.liverecord.web.api.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.ResourceRegion;
 import org.springframework.http.HttpHeaders;
@@ -18,56 +19,111 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 /**
  * 为录制文件提供浏览器可播放的预览。FLV / TS 首次预览时用 ffmpeg 转封装为 MP4 并缓存，
  * MP4 文件则直接通过支持 Range 的接口播放。
+ * <p>
+ * 缓存文件名使用相对路径的哈希，因此不依赖任何文件索引；文件被移动或删除后，
+ * 旧缓存最多成为孤儿文件，不会影响新的扫描结果。
  */
 @Service
-public class VideoPreviewService {
+@Order(2)
+public class VideoPreviewService implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(VideoPreviewService.class);
     private static final MediaType VIDEO_MP4 = MediaType.parseMediaType("video/mp4");
     private static final long PREVIEW_TIMEOUT_MINUTES = 30;
 
-    private final RecordingManager recordingManager;
     private final FfmpegService ffmpegService;
+    private final Path recordRoot;
     private final Path previewRoot;
-    private final ConcurrentMap<Long, Object> previewLocks = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Object> previewLocks = new ConcurrentHashMap<>();
 
-    public VideoPreviewService(AppProperties props, RecordingManager recordingManager,
-                               FfmpegService ffmpegService) {
-        this.recordingManager = recordingManager;
+    public VideoPreviewService(AppProperties props, FfmpegService ffmpegService) {
         this.ffmpegService = ffmpegService;
-        Path dataFile = Path.of(props.getDataFile()).toAbsolutePath().normalize();
-        Path dataParent = dataFile.getParent();
-        this.previewRoot = (dataParent == null ? dataFile : dataParent).resolve("previews");
+        this.previewRoot = props.dataDirPath().resolve("previews");
+        this.recordRoot = Path.of(props.getRecordDir()).toAbsolutePath().normalize();
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        cleanupPreviewCache();
+    }
+
+    /**
+     * 清理录制目录中已不存在文件的预览缓存。手动移动或删除文件后重启服务即可释放空间。
+     */
+    private void cleanupPreviewCache() {
+        if (!Files.isDirectory(previewRoot)) {
+            return;
+        }
+        Set<String> prefixes = new HashSet<>();
+        if (Files.isDirectory(recordRoot)) {
+            try (Stream<Path> stream = Files.walk(recordRoot, 12)) {
+                stream.filter(Files::isRegularFile).forEach(path -> {
+                    String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                    if (name.endsWith(".mp4") || name.endsWith(".flv") || name.endsWith(".ts")) {
+                        prefixes.add(cacheKey(path) + "-");
+                    }
+                });
+            } catch (IOException | UncheckedIOException e) {
+                log.warn("扫描录制目录以清理预览缓存失败: {}", e.getMessage());
+                return;
+            }
+        }
+        int removed = 0;
+        try (Stream<Path> stream = Files.list(previewRoot)) {
+            for (Path preview : stream.toList()) {
+                if (!Files.isRegularFile(preview)) {
+                    continue;
+                }
+                String name = preview.getFileName().toString();
+                boolean keep = prefixes.stream().anyMatch(name::startsWith);
+                if (!keep && Files.deleteIfExists(preview)) {
+                    removed++;
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("清理预览缓存失败: {}", e.getMessage());
+        }
+        if (removed > 0) {
+            log.info("已清理 {} 个失效的预览缓存", removed);
+        }
     }
 
     /**
      * 准备预览媒体。转换比较耗时，由页面在打开预览弹窗时调用，失败时可以给出明确原因。
      */
-    public void prepare(RecordFile file) {
-        mediaPath(file);
+    public void prepare(Path source) {
+        mediaPath(source);
     }
 
     /**
      * 返回带 Range 支持的视频响应，浏览器可以边下边播并拖动进度条。
      */
-    public ResponseEntity<ResourceRegion> content(RecordFile file, String rangeHeader) {
-        Path media = mediaPath(file);
+    public ResponseEntity<ResourceRegion> content(Path source, String rangeHeader) {
+        Path media = mediaPath(source);
         long length;
         try {
             length = Files.size(media);
@@ -113,11 +169,12 @@ public class VideoPreviewService {
     /**
      * 删除某个录制文件对应的预览缓存；失败仅记录日志，不影响文件本身的删除。
      */
-    public void deletePreviews(long fileId) {
+    public void deletePreviews(Path source) {
+        String key = cacheKey(source);
         if (!Files.isDirectory(previewRoot)) {
             return;
         }
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(previewRoot, previewGlob(fileId))) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(previewRoot, previewGlob(key))) {
             for (Path preview : stream) {
                 try {
                     Files.deleteIfExists(preview);
@@ -126,50 +183,36 @@ public class VideoPreviewService {
                 }
             }
         } catch (IOException e) {
-            log.warn("清理预览缓存失败 fileId={}: {}", fileId, e.getMessage());
+            log.warn("清理预览缓存失败 key={}: {}", key, e.getMessage());
         }
     }
 
-    private Path mediaPath(RecordFile file) {
+    private Path mediaPath(Path file) {
         Path source = resolveSource(file);
         if (source.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4")) {
             return source;
         }
-        return ensurePreview(file, source);
+        return ensurePreview(source);
     }
 
-    private Path resolveSource(RecordFile file) {
-        if (file.getStatus() == RecordStatus.RECORDING || recordingManager.isRecordingFile(file.getId())) {
-            throw new ApiException(HttpStatus.CONFLICT, "录制进行中，暂不能预览");
-        }
-        if (file.getStatus() == RecordStatus.PROCESSING) {
-            throw new ApiException(HttpStatus.CONFLICT, "文件正在转换为 MP4，暂不能预览");
-        }
-        if (file.getRelativePath() == null || file.getRelativePath().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "非法的文件路径");
-        }
-        Path source;
-        try {
-            source = recordingManager.resolveRelative(file.getRelativePath());
-        } catch (IllegalArgumentException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "非法的文件路径");
-        }
-        if (!Files.isRegularFile(source)) {
+    private Path resolveSource(Path file) {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "文件不存在或已被删除");
         }
-        return source;
+        return file;
     }
 
-    private Path ensurePreview(RecordFile file, Path source) {
+    private Path ensurePreview(Path source) {
         BasicFileAttributes attributes;
         try {
-            attributes = Files.readAttributes(source, BasicFileAttributes.class);
+            attributes = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         } catch (IOException e) {
             throw new ApiException(HttpStatus.NOT_FOUND, "文件不存在或已被删除");
         }
+        String key = cacheKey(source);
         String version = attributes.size() + "-" + attributes.lastModifiedTime().toMillis();
-        Path target = previewRoot.resolve(file.getId() + "-" + version + ".mp4");
-        Object lock = previewLocks.computeIfAbsent(file.getId(), key -> new Object());
+        Path target = previewRoot.resolve(key + "-" + version + ".mp4");
+        Object lock = previewLocks.computeIfAbsent(key, ignored -> new Object());
 
         synchronized (lock) {
             if (isUsable(target)) {
@@ -182,7 +225,7 @@ public class VideoPreviewService {
                         "无法创建预览缓存目录: " + e.getMessage());
             }
             generatePreview(source, target);
-            deleteOldPreviews(file.getId(), target);
+            deleteOldPreviews(key, target);
             return target;
         }
     }
@@ -270,23 +313,35 @@ public class VideoPreviewService {
         }
     }
 
-    private void deleteOldPreviews(long fileId, Path keep) {
+    private void deleteOldPreviews(String key, Path keep) {
         if (!Files.isDirectory(previewRoot)) {
             return;
         }
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(previewRoot, previewGlob(fileId))) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(previewRoot, previewGlob(key))) {
             for (Path preview : stream) {
                 if (!preview.equals(keep)) {
                     Files.deleteIfExists(preview);
                 }
             }
         } catch (IOException e) {
-            log.warn("清理旧预览缓存失败 fileId={}: {}", fileId, e.getMessage());
+            log.warn("清理旧预览缓存失败 key={}: {}", key, e.getMessage());
         }
     }
 
-    private String previewGlob(long fileId) {
-        return fileId + "-*.mp4";
+    private String previewGlob(String key) {
+        return key + "-*.mp4";
+    }
+
+    /** 缓存标识只取决于文件在录制目录中的相对位置，重命名或移动后自然切换。 */
+    private static String cacheKey(Path source) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(source.toAbsolutePath().normalize().toString()
+                    .getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("无法计算预览缓存标识", e);
+        }
     }
 
     private String lastLine(String output) {

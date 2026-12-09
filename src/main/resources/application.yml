@@ -20,8 +20,8 @@ spring:
       enabled: true
 
 app:
-  # 任务与录制记录保存为 JSON 文件，容器部署时随 data 目录挂载即可
-  data-file: ${DATA_FILE:./data/live-record.json}
+  # 数据目录：tasks.json 保存直播间任务，settings.json 保存页面设置；录制文件直接扫描录制目录
+  data-dir: ${DATA_DIR:./data}
   # 录制文件根目录
   record-dir: ${RECORD_DIR:./data/records}
   # 本机 Windows 安装路径，Linux/Docker 环境用 FFMPEG_PATH 覆盖，例如 /usr/bin/ffmpeg

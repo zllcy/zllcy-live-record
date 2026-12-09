@@ -2,17 +2,15 @@ package com.zllcy.liverecord.service;
 
 import com.zllcy.liverecord.config.AppProperties;
 import com.zllcy.liverecord.domain.OutputFormat;
-import com.zllcy.liverecord.domain.RecordFile;
-import com.zllcy.liverecord.domain.RecordStatus;
 import com.zllcy.liverecord.domain.RecordTask;
 import com.zllcy.liverecord.platform.RoomInfo;
 import com.zllcy.liverecord.platform.StreamInfo;
-import com.zllcy.liverecord.repository.RecordFileRepository;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -20,46 +18,58 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 /**
- * 管理 ffmpeg 进程：开播后拉起录制、下播/手动停止时优雅退出，并把结果写回数据库。
+ * 管理 ffmpeg 进程：开播后拉起录制、下播/手动停止时优雅退出。
+ * <p>
+ * 录制文件不再写入 JSON：磁盘上的文件就是唯一数据源，进行中的录制保存在内存里。
+ * MP4 输出会先按直播流原始封装写入 {@code .flv/.ts}，并通过同名的
+ * {@code .mp4.pending} 空标记文件记录“录制结束后需要转封装”，应用异常退出后
+ * 下次启动可以据此继续转换。
  */
 @Service
+@Order(1)
 public class RecordingManager implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(RecordingManager.class);
 
+    /** 启动恢复时遍历目录的最大深度，正常结构为 平台/主播/文件。 */
+    private static final int MAX_SCAN_DEPTH = 8;
+
     private final AppProperties props;
-    private final RecordFileRepository fileRepository;
     private final FfmpegService ffmpegService;
     private final SettingsService settingsService;
     private final Path recordRoot;
     private final Map<Long, ActiveRecording> active = new ConcurrentHashMap<>();
-    /** 正在执行的 MP4 转换进程，应用关闭时需要一并终止。 */
-    private final Map<Long, Process> conversions = new ConcurrentHashMap<>();
+    /** 正在执行的 MP4 转换进程，key 为最终 MP4 路径，应用关闭时需要一并终止。 */
+    private final Map<Path, Process> conversions = new ConcurrentHashMap<>();
     private volatile boolean shuttingDown;
 
-    public RecordingManager(AppProperties props, RecordFileRepository fileRepository,
-                            FfmpegService ffmpegService, SettingsService settingsService) {
+    public RecordingManager(AppProperties props, FfmpegService ffmpegService,
+                            SettingsService settingsService) {
         this.props = props;
-        this.fileRepository = fileRepository;
         this.ffmpegService = ffmpegService;
         this.settingsService = settingsService;
         this.recordRoot = Path.of(props.getRecordDir()).toAbsolutePath().normalize();
@@ -69,62 +79,67 @@ public class RecordingManager implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             Files.createDirectories(recordRoot);
-            log.info("录制文件目录: {}", recordRoot);
+            log.info("录制文件目录: {}（直接扫描目录，不保存文件索引）", recordRoot);
         } catch (IOException e) {
             log.error("无法创建录制目录 {}: {}", recordRoot, e.getMessage());
         }
-        repairInterruptedRecords();
+        recoverPendingConversions();
     }
 
-    private void repairInterruptedRecords() {
-        List<RecordFile> pending = new ArrayList<>(fileRepository.findByStatus(RecordStatus.RECORDING));
-        pending.addAll(fileRepository.findByStatus(RecordStatus.PROCESSING));
-        for (RecordFile file : pending) {
+    /**
+     * 启动时找出上次没有完成转封装的文件（.mp4.pending 标记），继续转换为 MP4。
+     * 同时清理转换中断留下的 .mp4.part 临时文件。
+     */
+    private void recoverPendingConversions() {
+        if (!Files.isDirectory(recordRoot)) {
+            return;
+        }
+        List<Path> markers = new ArrayList<>();
+        List<Path> temps = new ArrayList<>();
+        try (Stream<Path> stream = Files.walk(recordRoot, MAX_SCAN_DEPTH)) {
+            stream.filter(Files::isRegularFile).forEach(path -> {
+                String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (name.endsWith(Mp4ConversionFiles.MARKER_SUFFIX)) {
+                    markers.add(path);
+                } else if (name.endsWith(Mp4ConversionFiles.TEMP_SUFFIX)) {
+                    temps.add(path);
+                }
+            });
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("扫描待转换文件失败: {}", e.getMessage());
+            return;
+        }
+
+        Set<Path> runningTemps = new HashSet<>();
+        for (Path marker : markers) {
             try {
-                Instant now = Instant.now();
-                if (file.getEndedAt() == null) {
-                    file.setEndedAt(now);
-                }
-                if (file.getStartedAt() != null) {
-                    file.setDurationSeconds(Math.max(0,
-                            Duration.between(file.getStartedAt(), file.getEndedAt()).getSeconds()));
-                }
-
-                String intermediate = file.getIntermediatePath();
-                if (intermediate != null && !intermediate.isBlank()) {
-                    Path source = resolveRelative(intermediate);
-                    if (Files.isRegularFile(source)) {
-                        file.setStatus(RecordStatus.PROCESSING);
-                        file.setFileSize(sizeIfExists(intermediate));
-                        file.setErrorMessage("应用重启，录制未正常结束");
-                        fileRepository.save(file);
-                        log.info("发现未完成录制的原始文件，准备转换为 MP4: {}", file.getRelativePath());
-                        Thread.ofVirtual().name("mp4-repair-" + file.getId())
-                                .start(() -> convertToMp4(file, RecordStatus.INTERRUPTED,
-                                        "应用重启，录制未正常结束"));
-                        continue;
-                    }
-                    Path target = resolveRelative(file.getRelativePath());
+                Path target = Mp4ConversionFiles.targetForMarker(marker);
+                String base = Mp4ConversionFiles.baseName(target);
+                Path source = findSource(target.getParent(), base);
+                if (source == null) {
+                    deleteQuietly(marker);
                     if (Files.isRegularFile(target)) {
-                        // 转换可能已经完成，只是最终状态没有来得及保存
-                        file.setIntermediatePath(null);
-                        file.setStatus(RecordStatus.INTERRUPTED);
-                        file.setFileSize(sizeIfExists(file.getRelativePath()));
-                        file.setErrorMessage("应用重启，录制未正常结束");
-                        fileRepository.save(file);
-                        log.info("已将中断的录制标记为 INTERRUPTED: {}", file.getRelativePath());
-                        continue;
+                        log.info("MP4 已存在，清理转换标记: {}", toRelative(marker));
+                    } else {
+                        log.info("原始录制文件已不存在，清理转换标记: {}", toRelative(marker));
                     }
-                    file.setIntermediatePath(null);
+                    continue;
                 }
-
-                file.setStatus(RecordStatus.INTERRUPTED);
-                file.setFileSize(sizeIfExists(file.getRelativePath()));
-                file.setErrorMessage("应用重启，录制未正常结束");
-                fileRepository.save(file);
-                log.info("已将中断的录制标记为 INTERRUPTED: {}", file.getRelativePath());
+                Path temp = Mp4ConversionFiles.tempFor(target);
+                runningTemps.add(temp);
+                deleteQuietly(temp);
+                log.info("发现未完成的 MP4 转换，准备继续: {} -> {}",
+                        toRelative(source), toRelative(target));
+                Thread.ofVirtual().name("mp4-recover-" + target.getFileName())
+                        .start(() -> convertToMp4(source, target, marker, "应用重启，继续完成 MP4 转换"));
             } catch (Exception e) {
-                log.warn("修复中断录制记录失败 id={}: {}", file.getId(), e.getMessage());
+                log.warn("恢复 MP4 转换失败 {}: {}", toRelative(marker), e.getMessage());
+            }
+        }
+        // 没有任何标记的 .mp4.part 都是上次中断的残留，直接删除
+        for (Path temp : temps) {
+            if (!runningTemps.contains(temp)) {
+                deleteQuietly(temp);
             }
         }
     }
@@ -176,34 +191,22 @@ public class RecordingManager implements ApplicationRunner {
                 task.getRoomId(),
                 task.getPlatform(),
                 startedAt);
-        Path output;
-        Path intermediate = null;
+        Path ffmpegOutput;
+        Path mp4Target = null;
+        Path marker = null;
         if (convertToMp4) {
             Path[] paths = uniqueMp4Paths(directory, baseName, stream.fileExtension());
-            output = paths[0];
-            intermediate = paths[1];
+            mp4Target = paths[0];
+            ffmpegOutput = paths[1];
+            marker = markerFor(mp4Target);
+            try {
+                Files.createFile(marker);
+            } catch (IOException e) {
+                throw new RecordingException("创建 MP4 转换标记失败: " + e.getMessage());
+            }
         } else {
-            output = uniquePath(directory, baseName, extension);
+            ffmpegOutput = uniquePath(directory, baseName, extension);
         }
-        String relativePath = recordRoot.relativize(output).toString().replace('\\', '/');
-        String intermediateRelative = intermediate == null
-                ? null
-                : recordRoot.relativize(intermediate).toString().replace('\\', '/');
-        Path ffmpegOutput = intermediate == null ? output : intermediate;
-
-        RecordFile file = new RecordFile();
-        file.setTaskId(task.getId());
-        file.setPlatform(task.getPlatform());
-        file.setRoomId(roomInfo.roomId());
-        file.setStreamerName(streamer);
-        file.setRoomTitle(roomInfo.title());
-        file.setFileName(output.getFileName().toString());
-        file.setRelativePath(relativePath);
-        file.setIntermediatePath(intermediateRelative);
-        file.setFileSize(0);
-        file.setStartedAt(startedAt.toInstant());
-        file.setStatus(RecordStatus.RECORDING);
-        fileRepository.save(file);
 
         Process process;
         try {
@@ -211,17 +214,17 @@ public class RecordingManager implements ApplicationRunner {
                     .redirectErrorStream(true)
                     .start();
         } catch (IOException e) {
-            markFailed(file, "启动 ffmpeg 失败: " + e.getMessage());
+            cleanupStartFailure(ffmpegOutput, marker);
             throw new RecordingException("启动 ffmpeg 失败: " + e.getMessage());
         }
 
         ActiveRecording recording = new ActiveRecording(
-                task.getId(), file.getId(), file.getStartedAt(), ffmpegOutput, relativePath, process);
+                task.getId(), startedAt.toInstant(), ffmpegOutput, mp4Target, marker, process);
         active.put(task.getId(), recording);
         if (convertToMp4) {
             log.info("开始录制 [{}] {} - {} -> {}（原始封装 {}，结束后转换为 MP4: {}）", task.getPlatform(),
                     firstNonBlank(roomInfo.streamerName(), task.getRoomId()), roomInfo.title(),
-                    toRelative(ffmpegOutput), ffmpegFormat, output.getFileName());
+                    toRelative(ffmpegOutput), ffmpegFormat, mp4Target.getFileName());
         } else {
             log.info("开始录制 [{}] {} - {} -> {}（格式 {}）", task.getPlatform(),
                     firstNonBlank(roomInfo.streamerName(), task.getRoomId()), roomInfo.title(),
@@ -267,21 +270,28 @@ public class RecordingManager implements ApplicationRunner {
         return active.containsKey(taskId);
     }
 
-    public boolean isRecordingFile(long fileId) {
-        return findActiveByFileId(fileId) != null;
-    }
-
     public ActiveRecording getActive(long taskId) {
         return active.get(taskId);
     }
 
-    public ActiveRecording findActiveByFileId(long fileId) {
+    /** 文件是否正在被某个任务写入。 */
+    public boolean isActivePath(Path path) {
+        return findActiveByPath(path) != null;
+    }
+
+    public ActiveRecording findActiveByPath(Path path) {
+        Path normalized = path.toAbsolutePath().normalize();
         for (ActiveRecording recording : active.values()) {
-            if (recording.recordFileId == fileId) {
+            if (recording.outputPath.equals(normalized)) {
                 return recording;
             }
         }
         return null;
+    }
+
+    /** 文件是否处于 MP4 转封装阶段（存在待转换标记且不在录制中）。 */
+    public boolean isProcessingPath(Path path) {
+        return !isActivePath(path) && Files.exists(markerFor(path));
     }
 
     public int activeCount() {
@@ -298,6 +308,14 @@ public class RecordingManager implements ApplicationRunner {
             throw new IllegalArgumentException("非法的文件路径");
         }
         return path;
+    }
+
+    /**
+     * 某个媒体文件对应的 MP4 转换标记。录制原文件为 foo.flv 时标记为 foo.mp4.pending，
+     * 最终 MP4 为 foo.mp4 时使用同一个标记。
+     */
+    public Path markerFor(Path mediaPath) {
+        return Mp4ConversionFiles.markerFor(mediaPath);
     }
 
     private void readLog(ActiveRecording recording) {
@@ -333,146 +351,84 @@ public class RecordingManager implements ApplicationRunner {
         active.remove(recording.taskId, recording);
 
         StopReason reason = recording.stopReason.get();
-        RecordStatus status;
+        long size = sizeIfExists(recording.outputPath);
+        String outcome;
         if (reason == StopReason.OFFLINE) {
-            status = RecordStatus.COMPLETED;
+            outcome = "直播结束";
+        } else if (reason == StopReason.SHUTDOWN) {
+            outcome = "应用关闭";
         } else if (reason != null) {
-            status = RecordStatus.STOPPED;
+            outcome = "手动停止";
         } else if (exitCode == 0) {
-            status = RecordStatus.COMPLETED;
+            outcome = "ffmpeg 正常退出";
         } else {
-            status = RecordStatus.FAILED;
+            outcome = "ffmpeg 异常退出 (code " + exitCode + ")";
         }
+        log.info("录制结束 [{}] {} 原因={} 大小={}B",
+                toRelative(recording.outputPath), recording.outputPath.getFileName(), outcome, size);
 
-        String errorMessage = status == RecordStatus.FAILED
-                ? truncate("ffmpeg 异常退出 (code " + exitCode + "): " + recording.logTail(), 1000)
-                : null;
-
-        try {
-            RecordFile file = fileRepository.findById(recording.recordFileId).orElse(null);
-            if (file == null) {
-                return;
-            }
-            Instant endedAt = Instant.now();
-            file.setEndedAt(endedAt);
-            if (file.getStartedAt() != null) {
-                file.setDurationSeconds(Math.max(0, Duration.between(file.getStartedAt(), endedAt).getSeconds()));
-            }
-            String intermediate = file.getIntermediatePath();
-            boolean needsConversion = intermediate != null && !intermediate.isBlank();
-            file.setFileSize(sizeIfExists(needsConversion ? intermediate : file.getRelativePath()));
-            file.setStatus(status);
-            file.setErrorMessage(errorMessage);
-            fileRepository.save(file);
-            log.info("录制结束 [{}] {} 状态={} 时长={}s 大小={}B", file.getPlatform(),
-                    file.getFileName(), status, file.getDurationSeconds(), file.getFileSize());
-
-            if (needsConversion) {
-                file.setStatus(RecordStatus.PROCESSING);
-                fileRepository.save(file);
-                convertToMp4(file, status, errorMessage);
-            }
-        } catch (Exception e) {
-            log.error("保存录制结果失败 recordFile={}: {}", recording.recordFileId, e.getMessage());
+        if (recording.targetPath != null) {
+            convertToMp4(recording.outputPath, recording.targetPath, recording.markerPath, outcome);
         }
     }
 
     /**
      * 把按直播流原始封装录制的文件转封装为 MP4。
-     * 转换期间状态为 PROCESSING；失败则保留原始 FLV / TS 文件，避免录制内容丢失。
+     * 成功后删除原始文件与标记；失败或应用关闭时保留原始文件，标记决定是否在下次启动重试。
      */
-    private void convertToMp4(RecordFile file, RecordStatus finalStatus, String originalError) {
-        String intermediate = file.getIntermediatePath();
-        if (intermediate == null || intermediate.isBlank()) {
-            return;
-        }
+    private void convertToMp4(Path source, Path target, Path marker, String note) {
         if (shuttingDown) {
-            log.info("应用关闭，暂不转换 MP4，将在下次启动时重试: {}", file.getRelativePath());
-            return;
-        }
-        Path source;
-        Path target;
-        try {
-            source = resolveRelative(intermediate);
-            target = resolveRelative(file.getRelativePath());
-        } catch (IllegalArgumentException e) {
-            file.setIntermediatePath(null);
-            file.setStatus(finalStatus);
-            file.setErrorMessage(mergeMessages(originalError, "MP4 转换失败: " + e.getMessage()));
-            fileRepository.save(file);
+            log.info("应用关闭，暂不转换 MP4，将在下次启动时重试: {}", toRelative(source));
             return;
         }
         if (!Files.isRegularFile(source)) {
-            file.setIntermediatePath(null);
-            file.setStatus(finalStatus);
-            file.setFileSize(sizeIfExists(file.getRelativePath()));
-            file.setErrorMessage(mergeMessages(originalError, "原始录制文件不存在，无法转换 MP4"));
-            fileRepository.save(file);
+            deleteQuietly(marker);
+            log.warn("原始录制文件不存在，跳过 MP4 转换: {}", toRelative(source));
             return;
         }
 
+        Path temp = Mp4ConversionFiles.tempFor(target);
         FfmpegService.Snapshot ffmpeg = ffmpegService.check(false);
         if (!ffmpeg.available()) {
-            fallbackToIntermediate(file, source, finalStatus, originalError,
-                    "ffmpeg 不可用，无法转换 MP4: " + ffmpeg.error());
+            deleteQuietly(temp);
+            deleteQuietly(marker);
+            log.warn("ffmpeg 不可用，保留原始录制文件 {}: {}", toRelative(source), ffmpeg.error());
             return;
         }
 
-        try {
-            Files.deleteIfExists(target);
-        } catch (IOException e) {
-            log.warn("删除未完成的 MP4 文件失败 {}: {}", target, e.getMessage());
-        }
-
-        log.info("开始转换 MP4: {} -> {}", toRelative(source), file.getRelativePath());
-        ConversionResult result = remuxToMp4(file.getId(), ffmpeg.executable(), source, target);
+        deleteQuietly(temp);
+        log.info("开始转换 MP4: {} -> {}（{}）", toRelative(source), toRelative(target), note);
+        ConversionResult result = remuxToMp4(target, ffmpeg.executable(), source, temp);
         if (result.success()) {
-            String relative = toRelative(target);
-            file.setIntermediatePath(null);
-            file.setFileName(target.getFileName().toString());
-            file.setRelativePath(relative);
-            file.setFileSize(sizeIfExists(relative));
-            file.setStatus(finalStatus);
-            file.setErrorMessage(originalError);
-            fileRepository.save(file);
             try {
-                Files.deleteIfExists(source);
+                moveIntoPlace(temp, target);
             } catch (IOException e) {
-                log.warn("删除已转换的原始文件失败 {}: {}", source, e.getMessage());
+                deleteQuietly(temp);
+                if (shuttingDown) {
+                    log.info("应用关闭，MP4 转换中断，将在下次启动时重试: {}", toRelative(source));
+                    return;
+                }
+                deleteQuietly(marker);
+                log.warn("MP4 转换失败，保留原始文件 {}: {}", toRelative(source), e.getMessage());
+                return;
             }
-            log.info("MP4 转换完成: {} -> {}（{}B）", toRelative(source), relative, file.getFileSize());
+            deleteQuietly(source);
+            deleteQuietly(marker);
+            log.info("MP4 转换完成: {} -> {}（{}B）",
+                    toRelative(source), toRelative(target), sizeIfExists(target));
             return;
         }
 
-        try {
-            Files.deleteIfExists(target);
-        } catch (IOException e) {
-            log.warn("删除转换失败的 MP4 文件失败 {}: {}", target, e.getMessage());
-        }
+        deleteQuietly(temp);
         if (shuttingDown) {
-            // 应用关闭打断了转换：保持 PROCESSING 和原始文件，下次启动时重新转换
-            log.info("应用关闭，MP4 转换中断，将在下次启动时重试: {}", file.getRelativePath());
+            log.info("应用关闭，MP4 转换中断，将在下次启动时重试: {}", toRelative(source));
             return;
         }
-        fallbackToIntermediate(file, source, finalStatus, originalError,
-                "MP4 转换失败，已保留原始录制文件"
-                        + (result.message().isBlank() ? "" : ": " + result.message()));
+        deleteQuietly(marker);
+        log.warn("MP4 转换失败，保留原始录制文件 {}: {}", toRelative(source), result.message());
     }
 
-    private void fallbackToIntermediate(RecordFile file, Path source, RecordStatus finalStatus,
-                                        String originalError, String conversionError) {
-        String relative = toRelative(source);
-        file.setIntermediatePath(null);
-        file.setFileName(source.getFileName().toString());
-        file.setRelativePath(relative);
-        file.setFileSize(sizeIfExists(relative));
-        file.setStatus(finalStatus);
-        file.setErrorMessage(mergeMessages(originalError, conversionError));
-        fileRepository.save(file);
-        log.warn("MP4 转换失败，保留原始文件 {}: {}", relative, conversionError);
-    }
-
-    private ConversionResult remuxToMp4(Long fileId, String executable, Path source, Path target) {
+    private ConversionResult remuxToMp4(Path key, String executable, Path source, Path temp) {
         List<String> command = new ArrayList<>();
         command.add(executable);
         command.addAll(List.of(
@@ -483,15 +439,13 @@ public class RecordingManager implements ApplicationRunner {
                 "-c", "copy", "-sn", "-dn",
                 "-avoid_negative_ts", "make_zero",
                 "-movflags", "+faststart",
-                "-f", "mp4", "-y", target.toString()));
+                "-f", "mp4", "-y", temp.toString()));
 
         Process process = null;
         StringBuilder tail = new StringBuilder();
         try {
             process = new ProcessBuilder(command).redirectErrorStream(true).start();
-            if (fileId != null) {
-                conversions.put(fileId, process);
-            }
+            conversions.put(key, process);
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -509,7 +463,7 @@ public class RecordingManager implements ApplicationRunner {
                 }
             }
             int exitCode = process.waitFor();
-            boolean success = exitCode == 0 && Files.isRegularFile(target) && Files.size(target) > 0;
+            boolean success = exitCode == 0 && Files.isRegularFile(temp) && Files.size(temp) > 0;
             if (success) {
                 return new ConversionResult(true, "");
             }
@@ -527,24 +481,65 @@ public class RecordingManager implements ApplicationRunner {
             }
             return new ConversionResult(false, e.getMessage());
         } finally {
-            if (process != null && fileId != null) {
-                conversions.remove(fileId, process);
+            if (process != null) {
+                conversions.remove(key, process);
             }
         }
     }
 
-    private String toRelative(Path path) {
-        return recordRoot.relativize(path).toString().replace('\\', '/');
+    private void moveIntoPlace(Path temp, Path target) throws IOException {
+        try {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
-    private static String mergeMessages(String first, String second) {
-        if (first == null || first.isBlank()) {
-            return second;
+    private void cleanupStartFailure(Path output, Path marker) {
+        deleteQuietly(marker);
+        try {
+            if (Files.isRegularFile(output) && Files.size(output) == 0) {
+                Files.deleteIfExists(output);
+            }
+        } catch (IOException ignored) {
+            // 清理失败不影响错误返回
         }
-        if (second == null || second.isBlank()) {
-            return first;
+    }
+
+    private Path findSource(Path directory, String base) {
+        for (String extension : List.of(".flv", ".ts")) {
+            Path candidate = directory.resolve(base + extension);
+            if (Files.isRegularFile(candidate)) {
+                return candidate;
+            }
         }
-        return truncate(first + "；" + second, 1000);
+        return null;
+    }
+
+    private String toRelative(Path path) {
+        if (path.startsWith(recordRoot)) {
+            return recordRoot.relativize(path).toString().replace('\\', '/');
+        }
+        return path.toString().replace('\\', '/');
+    }
+
+    private void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            log.warn("删除文件失败 {}: {}", toRelative(path), e.getMessage());
+        }
+    }
+
+    private long sizeIfExists(Path path) {
+        try {
+            return Files.isRegularFile(path) ? Files.size(path) : 0L;
+        } catch (IOException e) {
+            return 0L;
+        }
     }
 
     private void forceKillAfterGrace(ActiveRecording recording) {
@@ -597,28 +592,6 @@ public class RecordingManager implements ApplicationRunner {
         return command;
     }
 
-    private void markFailed(RecordFile file, String message) {
-        try {
-            file.setStatus(RecordStatus.FAILED);
-            file.setEndedAt(Instant.now());
-            file.setIntermediatePath(null);
-            file.setErrorMessage(truncate(message, 1000));
-            file.setFileSize(sizeIfExists(file.getRelativePath()));
-            fileRepository.save(file);
-        } catch (Exception e) {
-            log.warn("写入失败录制记录时出错: {}", e.getMessage());
-        }
-    }
-
-    private long sizeIfExists(String relativePath) {
-        try {
-            Path path = resolveRelative(relativePath);
-            return Files.isRegularFile(path) ? Files.size(path) : 0L;
-        } catch (Exception e) {
-            return 0L;
-        }
-    }
-
     private static Path uniquePath(Path directory, String baseName, String extension) {
         Path candidate = directory.resolve(baseName + extension);
         int index = 2;
@@ -630,7 +603,7 @@ public class RecordingManager implements ApplicationRunner {
     }
 
     /**
-     * MP4 输出会同时占用最终文件和原始封装临时文件，二者都不能与已有文件冲突。
+     * MP4 输出会同时占用最终文件、原始封装临时文件和转换标记，三者都不能与已有文件冲突。
      *
      * @return [最终 MP4 路径, 原始封装临时文件路径]
      */
@@ -640,7 +613,8 @@ public class RecordingManager implements ApplicationRunner {
             String suffix = index == 1 ? "" : "_" + index;
             Path target = directory.resolve(baseName + suffix + ".mp4");
             Path source = directory.resolve(baseName + suffix + sourceExtension);
-            if (!Files.exists(target) && !Files.exists(source)) {
+            Path marker = Mp4ConversionFiles.markerFor(target);
+            if (!Files.exists(target) && !Files.exists(source) && !Files.exists(marker)) {
                 return new Path[]{target, source};
             }
             index++;
@@ -747,22 +721,23 @@ public class RecordingManager implements ApplicationRunner {
 
     public static final class ActiveRecording {
         private final long taskId;
-        private final long recordFileId;
         private final Instant startedAt;
         private final Path outputPath;
-        private final String relativePath;
+        /** MP4 输出的最终文件；原生 FLV / TS 录制为 null。 */
+        private final Path targetPath;
+        private final Path markerPath;
         private final Process process;
         private final AtomicReference<StopReason> stopReason = new AtomicReference<>();
         private final AtomicBoolean finalized = new AtomicBoolean();
         private final Deque<String> recentLog = new ArrayDeque<>();
 
-        private ActiveRecording(long taskId, long recordFileId, Instant startedAt,
-                                Path outputPath, String relativePath, Process process) {
+        private ActiveRecording(long taskId, Instant startedAt, Path outputPath,
+                                Path targetPath, Path markerPath, Process process) {
             this.taskId = taskId;
-            this.recordFileId = recordFileId;
             this.startedAt = startedAt;
             this.outputPath = outputPath;
-            this.relativePath = relativePath;
+            this.targetPath = targetPath;
+            this.markerPath = markerPath;
             this.process = process;
         }
 
@@ -770,20 +745,13 @@ public class RecordingManager implements ApplicationRunner {
             return taskId;
         }
 
-        public long getRecordFileId() {
-            return recordFileId;
-        }
-
         public Instant getStartedAt() {
             return startedAt;
         }
 
+        /** 磁盘上实际正在写入的文件（MP4 输出时是原始封装的 FLV / TS）。 */
         public Path getOutputPath() {
             return outputPath;
-        }
-
-        public String getRelativePath() {
-            return relativePath;
         }
 
         public long currentSize() {

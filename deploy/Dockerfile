@@ -22,7 +22,7 @@ LABEL org.opencontainers.image.title="zllcy-live-record" \
 ENV TZ=Asia/Shanghai \
     LANG=C.UTF-8 \
     SERVER_PORT=6868 \
-    DATA_FILE=/app/data/live-record.json \
+    DATA_DIR=/app/data \
     RECORD_DIR=/app/data/records \
     FFMPEG_PATH=/usr/bin/ffmpeg
 

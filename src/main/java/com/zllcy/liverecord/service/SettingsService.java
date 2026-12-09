@@ -3,7 +3,7 @@ package com.zllcy.liverecord.service;
 import com.zllcy.liverecord.config.AppProperties;
 import com.zllcy.liverecord.domain.AppSettings;
 import com.zllcy.liverecord.domain.OutputFormat;
-import com.zllcy.liverecord.repository.JsonStore;
+import com.zllcy.liverecord.repository.SettingsStore;
 import com.zllcy.liverecord.web.api.dto.SettingsUpdateRequest;
 import com.zllcy.liverecord.web.api.dto.SettingsView;
 import org.springframework.stereotype.Service;
@@ -11,20 +11,20 @@ import org.springframework.stereotype.Service;
 @Service
 public class SettingsService {
 
-    private final JsonStore store;
+    private final SettingsStore store;
     private final AppProperties props;
 
-    public SettingsService(JsonStore store, AppProperties props) {
+    public SettingsService(SettingsStore store, AppProperties props) {
         this.store = store;
         this.props = props;
     }
 
     public SettingsView view() {
-        return toView(store.settings());
+        return toView(store.get());
     }
 
     public SettingsView update(SettingsUpdateRequest request) {
-        AppSettings settings = store.settings();
+        AppSettings settings = store.get();
         if (request.outputFormat() != null) {
             settings.setOutputFormat(OutputFormat.from(request.outputFormat()));
         }
@@ -43,29 +43,29 @@ public class SettingsService {
         if (request.douyinCookie() != null) {
             settings.setDouyinCookie(normalizeCookie(request.douyinCookie()));
         }
-        return toView(store.saveSettings(settings));
+        return toView(store.save(settings));
     }
 
     public OutputFormat outputFormat() {
-        return store.settings().getOutputFormat();
+        return store.get().getOutputFormat();
     }
 
     public String fileNameTemplate() {
-        return RecordingFileNames.effectiveTemplate(store.settings().getFileNameTemplate());
+        return RecordingFileNames.effectiveTemplate(store.get().getFileNameTemplate());
     }
 
     /**
      * 页面配置优先，留空时回退到环境变量。
      */
     public String bilibiliCookie() {
-        String configured = store.settings().getBilibiliCookie();
+        String configured = store.get().getBilibiliCookie();
         return configured == null || configured.isBlank()
                 ? props.getBilibili().getCookie()
                 : configured.trim();
     }
 
     public String douyinCookie() {
-        String configured = store.settings().getDouyinCookie();
+        String configured = store.get().getDouyinCookie();
         return configured == null || configured.isBlank()
                 ? props.getDouyin().getCookie()
                 : configured.trim();

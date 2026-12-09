@@ -122,7 +122,7 @@
         const token = previewToken;
         previewFile = file;
 
-        previewTitle.textContent = file.fileName || ('录制文件 #' + file.id);
+        previewTitle.textContent = file.fileName || '录制文件';
         previewSub.textContent = [file.streamerName, file.platformLabel, fmtTime(file.startedAt)]
             .filter(Boolean).join(' · ');
         previewMeta.textContent = '时长 ' + fmtDuration(durationOf(file))
@@ -183,16 +183,9 @@
         const map = {
             RECORDING: '<span class="badge recording"><span class="pulse"></span>录制中</span>',
             PROCESSING: '<span class="badge busy"><span class="spinner"></span>转换中</span>',
-            COMPLETED: '<span class="badge completed">已完成</span>',
-            STOPPED: '<span class="badge stopped">已停止</span>',
-            FAILED: '<span class="badge failed">失败</span>',
-            INTERRUPTED: '<span class="badge interrupted">已中断</span>'
+            COMPLETED: '<span class="badge completed">已完成</span>'
         };
-        let html = map[file.status] || '<span class="badge unknown">' + esc(file.statusLabel) + '</span>';
-        if (file.errorMessage) {
-            html += '<div class="row-error" title="' + esc(file.errorMessage) + '">' + esc(file.errorMessage) + '</div>';
-        }
-        return html;
+        return map[file.status] || '<span class="badge unknown">' + esc(file.statusLabel) + '</span>';
     }
 
     function renderRow(file) {
@@ -206,29 +199,40 @@
             ? ' data-started-at="' + esc(file.startedAt) + '"'
             : '';
         return '<tr class="' + (checked ? 'selected' : '') + '">'
-            + '<td class="select-cell"><input type="checkbox" class="row-select" data-id="' + file.id + '"'
+            + '<td class="select-cell"><input type="checkbox" class="row-select" data-id="' + esc(file.id) + '"'
             + (checked ? ' checked' : '') + (selectable ? '' : ' disabled') + ' aria-label="选择此文件"></td>'
             + '<td class="muted nowrap">' + fmtTime(file.startedAt) + '</td>'
-            + '<td><div class="line1">' + esc(file.streamerName || ('房间 ' + file.roomId))
+            + '<td><div class="line1">' + esc(file.streamerName)
             + ' <span class="platform-tag ' + platformClass + '">' + esc(file.platformLabel) + '</span></div>'
-            + '<div class="line2">' + esc(file.roomId) + '</div></td>'
-            + '<td><div class="line1 ellipsis" title="' + esc(file.roomTitle || '') + '">'
-            + esc(file.roomTitle || '—') + '</div>'
-            + '<div class="line2 ellipsis" title="' + esc(file.relativePath) + '">' + esc(file.fileName) + '</div></td>'
+            + '<div class="line2 ellipsis" title="' + esc(file.folder || '录制根目录') + '">'
+            + esc(file.folder || '录制根目录') + '</div></td>'
+            + '<td><div class="line1 ellipsis" title="' + esc(file.fileName) + '">'
+            + esc(file.fileName) + '</div>'
+            + '<div class="line2 ellipsis" title="' + esc(file.relativePath) + '">'
+            + esc(file.relativePath) + '</div></td>'
             + '<td class="nowrap"><span' + durationAttr + '>' + fmtDuration(durationOf(file)) + '</span></td>'
             + '<td class="nowrap">' + fmtSize(file.fileSize) + '</td>'
             + '<td>' + statusBadge(file) + '</td>'
             + '<td><div class="row-actions">'
-            + '<button class="btn tiny action-preview" type="button" data-action="preview" data-id="' + file.id + '"'
+            + '<button class="btn tiny action-preview" type="button" data-action="preview" data-id="' + esc(file.id) + '"'
             + (canPreview ? '' : ' disabled') + '>预览</button>'
             + (isBusy(file)
                 ? '<button class="btn tiny action-download" type="button" disabled>下载</button>'
-                : '<a class="btn tiny action-download" href="/api/files/' + file.id + '/download">下载</a>')
-            + '<button class="btn tiny action-delete" type="button" data-action="delete" data-id="' + file.id + '"'
+                : '<a class="btn tiny action-download" href="/api/files/' + encodeURIComponent(file.id) + '/download">下载</a>')
+            + '<button class="btn tiny action-delete" type="button" data-action="delete" data-id="' + esc(file.id) + '"'
             + (canDelete ? '' : ' disabled') + '>'
             + (busy ? spinner() + '删除中' : '删除') + '</button>'
             + '</div></td>'
             + '</tr>';
+    }
+
+    function renderFolderRow(folder, count) {
+        const label = folder ? folder.split('/').join(' / ') : '录制根目录';
+        return '<tr class="folder-row"><td colspan="8">'
+            + '<div class="folder-heading"><span class="folder-icon" aria-hidden="true">▸</span>'
+            + '<span class="folder-path" title="' + esc(folder || '录制根目录') + '">' + esc(label) + '</span>'
+            + '<span class="folder-count">' + count + ' 个文件</span></div>'
+            + '</td></tr>';
     }
 
     function render() {
@@ -245,10 +249,9 @@
             if (keyword) {
                 const haystack = [
                     file.streamerName,
-                    file.roomTitle,
+                    file.folder,
                     file.fileName,
-                    file.relativePath,
-                    file.roomId
+                    file.relativePath
                 ].filter(Boolean).join(' ').toLowerCase();
                 if (!haystack.includes(keyword)) {
                     return false;
@@ -265,11 +268,28 @@
 
         if (!filtered.length) {
             tbody.innerHTML = '<tr><td colspan="8" class="empty">'
-                + (files.length ? '没有符合筛选条件的文件。' : '还没有录制文件。')
+                + (files.length ? '没有符合筛选条件的文件。' : '录制目录中还没有文件。')
                 + '</td></tr>';
             return;
         }
-        tbody.innerHTML = filtered.map(renderRow).join('');
+
+        // 按实际目录分组；文件已按开始时间倒序，最近有录制的目录会排在前面
+        const groups = new Map();
+        filtered.forEach(function (file) {
+            const key = file.folder || '';
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+            groups.get(key).push(file);
+        });
+        const rows = [];
+        groups.forEach(function (groupFiles, folder) {
+            rows.push(renderFolderRow(folder, groupFiles.length));
+            groupFiles.forEach(function (file) {
+                rows.push(renderRow(file));
+            });
+        });
+        tbody.innerHTML = rows.join('');
     }
 
     async function loadFiles(silent) {
@@ -308,7 +328,7 @@
     tbody.addEventListener('click', async function (event) {
         const previewButton = event.target.closest('button[data-action="preview"]');
         if (previewButton) {
-            const previewId = Number(previewButton.dataset.id);
+            const previewId = previewButton.dataset.id;
             const file = files.find(function (item) { return item.id === previewId; });
             if (!file || batchDeleting || deleting.has(previewId)) {
                 return;
@@ -321,7 +341,7 @@
         if (!button) {
             return;
         }
-        const id = Number(button.dataset.id);
+        const id = button.dataset.id;
         if (deleting.has(id)) {
             return;
         }
@@ -336,7 +356,7 @@
         deleting.add(id);
         render();
         try {
-            await api('/api/files/' + id, { method: 'DELETE' });
+            await api('/api/files/' + encodeURIComponent(id), { method: 'DELETE' });
             files = files.filter(function (file) { return file.id !== id; });
             selected.delete(id);
             toast('文件已删除');
@@ -354,7 +374,7 @@
         if (!checkbox) {
             return;
         }
-        const id = Number(checkbox.dataset.id);
+        const id = checkbox.dataset.id;
         if (checkbox.checked) {
             selected.add(id);
         } else {

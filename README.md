@@ -12,8 +12,9 @@
 - 页面设置：录制输出格式（跟随直播流 / MP4 / FLV / TS）、录制文件名模板、B站 / 抖音 Cookie
 - 选择 MP4 时先按直播流原始封装（FLV / TS）录制，结束后再无损转封装为 MP4，避免异常退出产生无法播放的 MP4
 - 录制文件列表、筛选、在线预览、下载、单个 / 批量删除；FLV / TS 首次预览会自动转封装为 MP4
-- 启动时自动处理异常退出的录制：标记「已中断」，并继续把未完成的原始文件转换为 MP4
-- 任务与录制记录保存在单个 JSON 文件中，无需安装数据库
+- 录制文件不写入 JSON，直接递归扫描录制目录并按文件夹分组；手动移动、重命名或删除文件后刷新页面即可同步
+- 启动时扫描 `.mp4.pending` 标记，继续把未完成的原始文件转换为 MP4，并清理转换中断留下的 `.mp4.part`
+- 直播间任务与页面设置分别保存在两个 JSON 文件中，无需安装数据库
 - 页面、接口与静态资源禁止浏览器缓存，前端更新后普通刷新即可获取最新版本
 - 提供 Dockerfile 与 docker-compose，镜像内置 ffmpeg，数据目录可直接挂载持久化
 
@@ -55,7 +56,7 @@ mvn spring-boot:run
 
 镜像内置 JDK 21 与 ffmpeg，运行时不依赖宿主机环境。部署相关文件都在 `deploy/` 目录：`Dockerfile`、`docker-compose.yml`（本地构建）、`docker-compose.nas.yml`（NAS）、`docker-entrypoint.sh`。
 
-项目根目录的 `data/` 会挂载为容器的 `/app/data`，JSON 数据、录制文件和预览缓存都在其中。
+项目根目录的 `data/` 会挂载为容器的 `/app/data`，任务、设置、录制文件和预览缓存都在其中。
 
 ```bash
 # 构建并启动（在项目根目录执行）
@@ -118,7 +119,7 @@ docker compose -f docker-compose.nas.yml up -d
 - 修改代码后重新执行 `docker compose -f deploy/docker-compose.yml up -d --build` 即可更新。
 - 端口映射在 `deploy/docker-compose.yml` 中，默认 `6868:6868`；如果宿主机端口被占用，改冒号左侧即可。
 - 国内网络无法拉取 Docker Hub 基础镜像时，在 `deploy/` 下创建 `.env` 并写入 `BASE_REGISTRY=docker.m.daocloud.io`（当前工作区已生成该文件，且不会提交到 Git）。如需改回 Docker Hub，把该值改为 `docker.io` 或删除 `.env`。直接使用 `docker build` 时可传 `--build-arg BASE_REGISTRY=docker.m.daocloud.io`。
-- B站 / 抖音 Cookie 可以直接在页面「设置」中填写，保存在 `./data/live-record.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` 的注释后重启。
+- B站 / 抖音 Cookie 可以直接在页面「设置」中填写，保存在 `./data/settings.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` 的注释后重启。
 - 容器启动时会自动修正挂载目录权限并以非 root 用户运行应用。
 - 服务本身没有登录鉴权，不建议直接暴露到公网；如需公网访问，请放在带访问控制的反向代理之后。
 - 停止容器会向应用发送 SIGTERM，应用会先结束正在进行的 ffmpeg 录制，compose 中已预留 15 秒停止时间。
@@ -155,7 +156,7 @@ docker buildx build -f deploy/Dockerfile \
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `SERVER_PORT` | `6868` | HTTP 端口 |
-| `DATA_FILE` | `./data/live-record.json` | 任务与录制记录的 JSON 文件 |
+| `DATA_DIR` | `./data` | 数据目录，包含 `tasks.json`、`settings.json` 与预览缓存 |
 | `RECORD_DIR` | `./data/records` | 录制文件根目录 |
 | `FFMPEG_PATH` | 本机 Windows 路径 | ffmpeg 可执行文件或安装目录 |
 | `BILI_COOKIE` | 空 | B站登录 Cookie 的兜底配置，页面设置留空时使用 |
@@ -169,10 +170,10 @@ docker buildx build -f deploy/Dockerfile \
 
 ### Cookie 与录制格式
 
-点击右上角「设置」即可修改，保存后写入 `data/live-record.json`：
+点击右上角「设置」即可修改，保存后写入 `data/settings.json`：
 
 - 录制格式：默认「跟随直播流」，即 FLV 流保存为 `.flv`、HLS 流保存为 `.ts`；也可统一指定 MP4 / FLV / TS。所有格式都使用 `-c copy`，不重新编码，修改后仅对新录制生效。
-- 选择 MP4 时，录制过程仍然写入直播流原始封装的临时文件（`.flv` / `.ts`），录制列表显示的就是磁盘上实际写入的文件；结束后显示「转换中」，由 ffmpeg 无损转封装并生成带 `faststart` 的 MP4，成功后删除临时文件并把记录切换为 `.mp4`。这样即使录制或应用被强制终止，原始 FLV / TS 也能正常播放，应用下次启动会继续完成转换；转换失败时会保留原始文件并把记录切换为原始格式。
+- 选择 MP4 时，录制过程仍然写入直播流原始封装的临时文件（`.flv` / `.ts`），同时创建一个零字节的 `<文件名>.mp4.pending` 标记，录制列表显示的就是磁盘上实际写入的文件；结束后显示「转换中」，由 ffmpeg 无损转封装并生成带 `faststart` 的 MP4，成功后删除原始文件和标记。这样即使录制或应用被强制终止，原始 FLV / TS 也能正常播放，应用下次启动会根据标记继续完成转换；转换失败时会保留原始文件并删除标记。
 - 录制文件名：模板默认 `{主播名称}-{日期}-{时间}`，例如 `英雄联盟赛事-20261204-174511.flv`。可用占位符：`{主播名称}`、`{日期}`（yyyyMMdd）、`{时间}`（HHmmss）、`{房间号}`、`{平台}`，扩展名会根据录制格式自动添加；留空恢复默认。
 - B站 Cookie：浏览器登录后，从开发者工具复制完整 Cookie，至少包含 `SESSDATA`。匿名访问通常只能拿到「超清」及以下清晰度。
 - 抖音 Cookie：默认自动访问首页获取 `ttwid`。如果提示风控 / 获取流地址失败，可填写完整浏览器 Cookie。
@@ -188,7 +189,9 @@ docker buildx build -f deploy/Dockerfile \
 5. 「录制文件」页面可以筛选、预览、下载、删除文件；勾选多个文件可批量删除，录制中或转换中的文件不能删除、预览或下载。
 6. 预览 FLV / TS 文件时，服务会先用 ffmpeg 转封装为 MP4 并缓存，首次打开需要等待几秒钟；之后会直接复用缓存，可拖动进度条。
 
-录制文件按 `录制目录/平台/主播名/` 保存，默认文件名：`主播名称-yyyyMMdd-HHmmss.flv`（默认跟随直播流，也可能是 `.ts`），或在设置中指定后使用 `.mp4` / `.flv` / `.ts`。文件名模板可在「设置」中修改，重复时会自动追加 `_2`、`_3`。指定 MP4 时，结束到转换完成之间记录状态为「转换中」，此时不能预览、下载或删除。
+录制文件按 `录制目录/平台/主播名/` 保存，默认文件名：`主播名称-yyyyMMdd-HHmmss.flv`（默认跟随直播流，也可能是 `.ts`），或在设置中指定后使用 `.mp4` / `.flv` / `.ts`。文件名模板可在「设置」中修改，重复时会自动追加 `_2`、`_3`。
+
+录制文件页面直接递归扫描录制目录，按实际文件夹分组，不依赖 JSON 索引；手动移动、重命名或删除文件后刷新即可同步。文件状态只区分「录制中 / 转换中 / 已完成」，开始时间优先从文件名中的 `yyyyMMdd-HHmmss` 推断，无法推断时使用文件创建时间，时长按文件结束时间估算。指定 MP4 时，结束到转换完成之间状态为「转换中」，此时不能预览、下载或删除。
 
 ## HTTP API
 
@@ -201,7 +204,7 @@ docker buildx build -f deploy/Dockerfile \
 | POST | `/api/tasks/{id}/check` | 立即检测 |
 | POST | `/api/tasks/{id}/record` | 手动开始录制 |
 | POST | `/api/tasks/{id}/stop` | 停止当前录制（不改变自动录制开关） |
-| GET | `/api/files?taskId=` | 录制文件列表 |
+| GET | `/api/files` | 扫描录制目录并返回文件列表 |
 | DELETE | `/api/files/{id}` | 删除录制文件 |
 | POST | `/api/files/batch-delete` | 批量删除录制文件 |
 | GET | `/api/files/{id}/download` | 下载录制文件 |
@@ -221,16 +224,22 @@ curl -X POST http://localhost:6868/api/tasks \
 
 `POST /api/tasks` 会同步完成首次状态检测；如果任务开启了自动录制且直播间正在直播，接口会等 ffmpeg 真正启动后才返回，响应中的 `recording` 即为进行中的录制。
 
+文件接口中的 `{id}` 是文件相对路径的 URL-safe Base64 编码，移动或重命名文件后 `id` 会变化；页面每次刷新都会重新获取，不需要维护额外状态。
+
 ## 数据与目录
 
 ```
 data/
-├── live-record.json   # 任务、录制记录与页面设置（写入时先写临时文件再原子替换）
-├── records/           # 录制文件
+├── tasks.json         # 直播间任务（写入时先写临时文件再原子替换）
+├── settings.json      # 页面设置：录制格式、文件名模板、Cookie
+├── records/           # 录制文件，按平台 / 主播等实际文件夹分级
 └── previews/          # FLV / TS 在线预览生成的 MP4 缓存
 ```
 
-以上目录已在 `.gitignore` 中忽略。JSON 文件中时间字段为 UTC，页面展示时转换为浏览器本地时间。
+以上目录已在 `.gitignore` 中忽略。录制文件以磁盘为准，手动移动或删除后页面刷新即可同步，但也因此无法再展示录制时的房间号、直播标题等信息。MP4 转换期间录制目录会短暂出现 `.mp4.pending` 标记和 `.mp4.part` 临时文件，应用启动时会自动继续转换并清理这些临时文件。
+
+`tasks.json` 的结构为 `{"taskSequence": 2, "tasks": [...]}`；`settings.json` 的内容就是设置对象本身，不再包裹其他字段。JSON 文件中时间字段为 UTC，页面展示时转换为浏览器本地时间。
+
 备份时复制整个 `data/` 目录即可，任务配置与录制文件都在其中。
 
 ## 项目结构

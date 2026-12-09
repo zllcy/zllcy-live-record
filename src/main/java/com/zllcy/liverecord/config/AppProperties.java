@@ -2,6 +2,8 @@ package com.zllcy.liverecord.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.nio.file.Path;
+
 /**
  * 应用配置。所有配置都可以通过环境变量覆盖，方便后续容器化部署。
  */
@@ -12,8 +14,8 @@ public class AppProperties {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    /** 数据文件路径，任务与录制记录都保存在这个 JSON 文件中。 */
-    private String dataFile = "./data/live-record.json";
+    /** 数据目录，保存 tasks.json、settings.json 与预览缓存；录制文件直接扫描录制目录。 */
+    private String dataDir = "./data";
 
     /** 录制文件根目录。 */
     private String recordDir = "./data/records";
@@ -26,12 +28,16 @@ public class AppProperties {
     private final DouyinOptions douyin = new DouyinOptions();
     private final RecordingOptions recording = new RecordingOptions();
 
-    public String getDataFile() {
-        return dataFile;
+    public String getDataDir() {
+        return dataDir;
     }
 
-    public void setDataFile(String dataFile) {
-        this.dataFile = dataFile;
+    public void setDataDir(String dataDir) {
+        this.dataDir = dataDir;
+    }
+
+    public Path dataDirPath() {
+        return Path.of(dataDir).toAbsolutePath().normalize();
     }
 
     public String getRecordDir() {

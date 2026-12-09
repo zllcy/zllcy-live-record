@@ -233,7 +233,6 @@ public class TaskService {
             String relativePath = recordingManager.getRecordRoot().relativize(outputPath)
                     .toString().replace('\\', '/');
             recordingView = new RecordingView(
-                    active.getRecordFileId(),
                     active.getStartedAt(),
                     Math.max(0, Duration.between(active.getStartedAt(), Instant.now()).getSeconds()),
                     active.currentSize(),

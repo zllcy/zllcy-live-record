@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,14 +33,15 @@ public class FileApiController {
         this.recordFileService = recordFileService;
     }
 
+    /** 直接扫描录制目录；id 是相对路径的 Base64URL 编码。 */
     @GetMapping
-    public List<FileView> list(@RequestParam(required = false) Long taskId) {
-        return recordFileService.listFiles(taskId);
+    public List<FileView> list() {
+        return recordFileService.listFiles();
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable long id) {
+    public void delete(@PathVariable String id) {
         recordFileService.deleteFile(id);
     }
 
@@ -51,17 +51,17 @@ public class FileApiController {
     }
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<Resource> download(@PathVariable long id) {
+    public ResponseEntity<Resource> download(@PathVariable String id) {
         return recordFileService.download(id);
     }
 
     @PostMapping("/{id}/preview")
-    public PreviewView preparePreview(@PathVariable long id) {
+    public PreviewView preparePreview(@PathVariable String id) {
         return recordFileService.preparePreview(id);
     }
 
     @GetMapping("/{id}/preview/content")
-    public ResponseEntity<ResourceRegion> previewContent(@PathVariable long id,
+    public ResponseEntity<ResourceRegion> previewContent(@PathVariable String id,
                                                          @RequestHeader(value = HttpHeaders.RANGE, required = false)
                                                          String rangeHeader) {
         return recordFileService.previewContent(id, rangeHeader);

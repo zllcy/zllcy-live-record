@@ -14,9 +14,9 @@ public class RecordTaskRepository {
     private static final Comparator<RecordTask> NEWEST_FIRST =
             Comparator.comparing(RecordTask::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()));
 
-    private final JsonStore store;
+    private final TaskStore store;
 
-    public RecordTaskRepository(JsonStore store) {
+    public RecordTaskRepository(TaskStore store) {
         this.store = store;
     }
 

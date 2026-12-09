@@ -15,7 +15,7 @@ services:
     environment:
       - TZ=Asia/Shanghai
       - SERVER_PORT=6868
-      - DATA_FILE=/app/data/live-record.json
+      - DATA_DIR=/app/data
       - RECORD_DIR=/app/video
       - FFMPEG_PATH=/usr/bin/ffmpeg
       # B站 Cookie，页面设置留空时使用

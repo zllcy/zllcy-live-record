@@ -11,7 +11,7 @@
     <section class="page-head">
         <div>
             <h1>录制文件</h1>
-            <p class="muted page-desc">录制文件保留在本机录制目录中，支持在线下载、单个或批量删除。</p>
+            <p class="muted page-desc">直接读取录制目录，按文件夹分组展示；手动移动、重命名或删除文件后刷新即可同步。</p>
         </div>
         <div class="head-actions">
             <span class="refresh-hint" id="refresh-hint"></span>
@@ -32,11 +32,8 @@
                 <option value="RECORDING">录制中</option>
                 <option value="PROCESSING">转换中</option>
                 <option value="COMPLETED">已完成</option>
-                <option value="STOPPED">已停止</option>
-                <option value="FAILED">失败</option>
-                <option value="INTERRUPTED">已中断</option>
             </select>
-            <input id="filter-keyword" autocomplete="off" placeholder="搜索主播、标题或文件名">
+            <input id="filter-keyword" autocomplete="off" placeholder="搜索主播、目录或文件名">
             <span class="toolbar-count" id="file-count"></span>
         </div>
         <div class="table-wrap">
@@ -45,8 +42,8 @@
                 <tr>
                     <th class="select-col"><input type="checkbox" id="select-all-files" aria-label="全选可删除文件"></th>
                     <th>开始时间</th>
-                    <th>直播间</th>
-                    <th>直播标题 / 文件</th>
+                    <th>主播 / 目录</th>
+                    <th>文件</th>
                     <th>时长</th>
                     <th>大小</th>
                     <th>状态</th>

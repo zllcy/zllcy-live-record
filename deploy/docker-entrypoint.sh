@@ -4,7 +4,7 @@ set -eu
 # 兼容宿主机 bind mount：启动时修正数据与录制目录权限，再降权运行应用。
 # 如果容器本身以非 root 用户启动，则跳过这一步直接执行命令。
 if [ "$(id -u)" = "0" ]; then
-    data_dir="$(dirname "${DATA_FILE:-/app/data/live-record.json}")"
+    data_dir="${DATA_DIR:-/app/data}"
     record_dir="${RECORD_DIR:-/app/data/records}"
     mkdir -p "$data_dir" "$record_dir"
 
