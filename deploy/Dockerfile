@@ -34,7 +34,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /build/target/zllcy-live-record-v1.0.0.jar /app/app.jar
+COPY --from=build /build/target/zllcy-live-record-1.0.0.jar /app/app.jar
 COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /app/data \

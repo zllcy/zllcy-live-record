@@ -13,7 +13,7 @@
 
     <groupId>com.zllcy</groupId>
     <artifactId>zllcy-live-record</artifactId>
-    <version>v1.0.0</version>
+    <version>1.0.0</version>
     <name>zllcy-live-record</name>
     <description>Bilibili / Douyin live recording service</description>
 

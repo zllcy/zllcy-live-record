@@ -47,7 +47,7 @@ set FFMPEG_PATH=D:\Software\ffmpeg-7.0.2-full_build\bin\ffmpeg.exe
 mvn -DskipTests package
 
 # 运行
-java -jar target/zllcy-live-record-v1.0.0.jar
+java -jar target/zllcy-live-record-1.0.0.jar
 ```
 
 浏览器打开 <http://localhost:6868>。
