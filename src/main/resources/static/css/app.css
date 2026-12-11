@@ -1022,6 +1022,64 @@ tbody tr.row-disabled {
     background: #fff;
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
     animation: modal-pop 0.18s ease-out;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(122, 131, 152, 0.4) transparent;
+    overscroll-behavior: contain;
+}
+
+/* 弹窗滚动条：细窄圆角，悬停时高亮 */
+.modal::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.modal::-webkit-scrollbar-track,
+.modal::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.modal::-webkit-scrollbar-thumb {
+    min-height: 44px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(122, 131, 152, 0.34);
+    background-clip: padding-box;
+}
+
+.modal::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(68, 104, 247, 0.48);
+}
+
+.modal::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.modal textarea {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(122, 131, 152, 0.42) transparent;
+}
+
+.modal textarea::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.modal textarea::-webkit-scrollbar-track,
+.modal textarea::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.modal textarea::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(122, 131, 152, 0.38);
+    background-clip: padding-box;
+}
+
+.modal textarea::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(68, 104, 247, 0.5);
 }
 
 .modal.wide {
