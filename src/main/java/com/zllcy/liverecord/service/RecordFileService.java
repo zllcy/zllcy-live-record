@@ -271,6 +271,8 @@ public class RecordFileService {
         return switch (directory.toLowerCase(Locale.ROOT)) {
             case "bilibili", "bili", "b站" -> Platform.BILIBILI;
             case "douyin", "dy", "抖音" -> Platform.DOUYIN;
+            case "douyu", "斗鱼" -> Platform.DOUYU;
+            case "huya", "虎牙" -> Platform.HUYA;
             default -> null;
         };
     }

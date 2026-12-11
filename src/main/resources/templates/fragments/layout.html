@@ -78,6 +78,18 @@
                           placeholder="ttwid=...; odin_tt=..."></textarea>
                 <p class="hint" id="setting-douyin-hint">留空时自动获取 ttwid；遇到风控可填写浏览器 Cookie。</p>
             </div>
+            <div class="form-row">
+                <label for="setting-douyu-cookie">斗鱼 Cookie</label>
+                <textarea id="setting-douyu-cookie" rows="3" autocomplete="off"
+                          placeholder="dy_did=...; ..."></textarea>
+                <p class="hint" id="setting-douyu-hint">留空时使用环境变量 DOUYU_COOKIE；原画被降档时可填写登录 Cookie。</p>
+            </div>
+            <div class="form-row">
+                <label for="setting-huya-cookie">虎牙 Cookie</label>
+                <textarea id="setting-huya-cookie" rows="3" autocomplete="off"
+                          placeholder="可选，遇到风控时填写浏览器 Cookie"></textarea>
+                <p class="hint" id="setting-huya-hint">留空时使用环境变量 HUYA_COOKIE；虎牙通常不需要 Cookie。</p>
+            </div>
             <div class="modal-foot">
                 <button class="btn" type="button" id="settings-cancel">取消</button>
                 <button class="btn primary" type="submit" id="settings-submit">保存</button>

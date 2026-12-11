@@ -15,12 +15,38 @@
             { value: 'origin', label: '原画' },
             { value: 'hd', label: '高清' },
             { value: 'sd', label: '标清' }
+        ],
+        DOUYU: [
+            { value: '0', label: '原画' },
+            { value: '8', label: '蓝光8M' },
+            { value: '4', label: '蓝光4M' },
+            { value: '3', label: '超清' },
+            { value: '2', label: '高清' }
+        ],
+        HUYA: [
+            { value: '0', label: '原画' },
+            { value: '-1', label: '真原画' },
+            { value: '14100', label: '2K HDR' },
+            { value: '14000', label: '2K' },
+            { value: '4200', label: 'HDR' },
+            { value: '4000', label: '蓝光4M' },
+            { value: '2000', label: '超清' },
+            { value: '500', label: '流畅' }
         ]
     };
 
     const ROOM_HOME = {
         BILIBILI: 'https://live.bilibili.com/',
-        DOUYIN: 'https://live.douyin.com/'
+        DOUYIN: 'https://live.douyin.com/',
+        DOUYU: 'https://www.douyu.com/',
+        HUYA: 'https://www.huya.com/'
+    };
+
+    const PLATFORM_BADGES = {
+        BILIBILI: { className: 'bili', text: 'B' },
+        DOUYIN: { className: 'douyin', text: '抖' },
+        DOUYU: { className: 'douyu', text: '斗' },
+        HUYA: { className: 'huya', text: '虎' }
     };
 
     const tbody = document.getElementById('task-tbody');
@@ -93,9 +119,13 @@
         if (selected && options.some(function (option) { return option.value === selected; })) {
             qualitySelect.value = selected;
         }
-        qualityHint.textContent = platform === 'BILIBILI'
-            ? 'B 站原画 / 蓝光通常需要在配置中提供登录 Cookie（环境变量 BILI_COOKIE）。'
-            : '抖音原画可能需要登录 Cookie；获取不到时会自动选择较低清晰度。';
+        const hints = {
+            BILIBILI: 'B 站原画 / 蓝光通常需要在配置中提供登录 Cookie（环境变量 BILI_COOKIE）。',
+            DOUYIN: '抖音原画可能需要登录 Cookie；获取不到时会自动选择较低清晰度。',
+            DOUYU: '斗鱼原画可能需要登录 Cookie；实际清晰度以平台返回为准，不支持时会自动降档。',
+            HUYA: '虎牙支持多档码率，获取不到指定清晰度时会回退到原画。'
+        };
+        qualityHint.textContent = hints[platform] || '';
     }
 
     function statusBadges(task) {
@@ -136,8 +166,9 @@
     }
 
     function renderRow(task) {
-        const platformClass = task.platform === 'BILIBILI' ? 'bili' : 'douyin';
-        const fallback = task.platform === 'BILIBILI' ? 'B' : '抖';
+        const badge = PLATFORM_BADGES[task.platform] || { className: 'douyin', text: '?' };
+        const platformClass = badge.className;
+        const fallback = badge.text;
         const roomUrl = (ROOM_HOME[task.platform] || '') + encodeURIComponent(task.roomId);
         const cover = task.coverUrl
             ? '<span class="avatar-fallback">' + fallback + '</span>'

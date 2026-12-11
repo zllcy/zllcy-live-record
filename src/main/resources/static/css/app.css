@@ -508,6 +508,16 @@ tbody tr.row-disabled {
     background: #f1f5f9;
 }
 
+.platform-tag.douyu {
+    color: #ea580c;
+    background: #fff7ed;
+}
+
+.platform-tag.huya {
+    color: #d97706;
+    background: #fffbeb;
+}
+
 .mini-tag {
     padding: 1px 6px;
     border-radius: 5px;

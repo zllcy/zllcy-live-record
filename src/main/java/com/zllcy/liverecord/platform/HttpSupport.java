@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -36,15 +37,22 @@ public class HttpSupport {
         if (response.statusCode() >= 400) {
             throw new PlatformException("接口请求失败 (HTTP " + response.statusCode() + ")");
         }
+        return parseJson(response.body());
+    }
+
+    public JsonNode parseJson(String body) {
         try {
-            return objectMapper.readTree(response.body());
+            return objectMapper.readTree(body);
         } catch (IOException e) {
             throw new PlatformException("接口返回了无法解析的数据");
         }
     }
 
     public HttpResponse<String> getString(String url, Map<String, String> headers) {
-        HttpRequest request = buildRequest(url, headers);
+        return send(buildRequest(url, headers));
+    }
+
+    private HttpResponse<String> send(HttpRequest request) {
         try {
             return httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (InterruptedException e) {
@@ -52,6 +60,38 @@ public class HttpSupport {
             throw new PlatformException("请求被中断");
         } catch (IOException e) {
             throw new PlatformException("网络请求失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 提交 {@code application/x-www-form-urlencoded} 表单并解析 JSON 响应。
+     */
+    public JsonNode postForm(String url, Map<String, String> form, Map<String, String> headers) {
+        StringBuilder body = new StringBuilder();
+        if (form != null) {
+            form.forEach((name, value) -> {
+                if (name == null || value == null) {
+                    return;
+                }
+                if (!body.isEmpty()) {
+                    body.append('&');
+                }
+                body.append(URLEncoder.encode(name, StandardCharsets.UTF_8))
+                        .append('=')
+                        .append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            });
+        }
+        HttpRequest.Builder builder = newRequest(url, headers);
+        builder.header("Content-Type", "application/x-www-form-urlencoded");
+        builder.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
+        HttpResponse<String> response = send(builder.build());
+        if (response.statusCode() >= 400) {
+            throw new PlatformException("接口请求失败 (HTTP " + response.statusCode() + ")");
+        }
+        try {
+            return objectMapper.readTree(response.body());
+        } catch (IOException e) {
+            throw new PlatformException("接口返回了无法解析的数据");
         }
     }
 
@@ -72,13 +112,17 @@ public class HttpSupport {
     }
 
     private HttpRequest buildRequest(String url, Map<String, String> headers) {
+        return newRequest(url, headers).GET().build();
+    }
+
+    private HttpRequest.Builder newRequest(String url, Map<String, String> headers) {
         HttpRequest.Builder builder;
         try {
             builder = HttpRequest.newBuilder(URI.create(url));
         } catch (IllegalArgumentException e) {
             throw new PlatformException("无效的请求地址: " + url);
         }
-        builder.timeout(REQUEST_TIMEOUT).GET();
+        builder.timeout(REQUEST_TIMEOUT);
         if (headers != null) {
             headers.forEach((name, value) -> {
                 if (name != null && value != null && !value.isBlank()) {
@@ -86,6 +130,6 @@ public class HttpSupport {
                 }
             });
         }
-        return builder.build();
+        return builder;
     }
 }

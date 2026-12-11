@@ -1,6 +1,6 @@
 # 直播录制
 
-> 基于 Spring Boot 3 + JDK 21 的 B站 / 抖音直播监控与录制服务，前后端不分离，开箱即用。
+> 基于 Spring Boot 3 + JDK 21 的 B站 / 抖音 / 斗鱼 / 虎牙直播监控与录制服务，前后端不分离，开箱即用。
 
 ## 界面预览
 
@@ -10,12 +10,12 @@
 
 ## 功能
 
-- 添加 B站、抖音直播间（支持完整链接、分享文案、短链接、房间号）
+- 添加 B站、抖音、斗鱼、虎牙直播间（支持完整链接、分享文案、短链接、房间号）
 - 定时检测开播状态，开播后自动调用 ffmpeg 录制，无需转码（`-c copy`）
 - 手动开始 / 停止录制；停止只结束本次录制，是否自动开录由列表中的「自动录制」开关控制
 - 前端即时反馈：新增任务显示「启动中」并等待录制真正开始；检测 / 录制 / 停止 / 删除操作显示处理中状态，录制时长每秒刷新
 - 任务启用 / 禁用、自动录制开关、清晰度设置、备注
-- 页面设置：录制输出格式（跟随直播流 / MP4 / FLV / TS）、录制文件名模板、B站 / 抖音 Cookie
+- 页面设置：录制输出格式（跟随直播流 / MP4 / FLV / TS）、录制文件名模板、B站 / 抖音 / 斗鱼 / 虎牙 Cookie
 - 选择 MP4 时先按直播流原始封装（FLV / TS）录制，结束后再无损转封装为 MP4，避免异常退出产生无法播放的 MP4
 - 录制文件列表、筛选、在线预览、下载、单个 / 批量删除；FLV / TS 首次预览会自动转封装为 MP4
 - 录制文件不写入 JSON，直接递归扫描录制目录并按文件夹分组；手动移动、重命名或删除文件后刷新页面即可同步
@@ -125,7 +125,7 @@ docker compose -f docker-compose.nas.yml up -d
 - 修改代码后重新执行 `docker compose -f deploy/docker-compose.yml up -d --build` 即可更新。
 - 端口映射在 `deploy/docker-compose.yml` 中，默认 `6868:6868`；如果宿主机端口被占用，改冒号左侧即可。
 - 国内网络无法拉取 Docker Hub 基础镜像时，在 `deploy/` 下创建 `.env` 并写入 `BASE_REGISTRY=docker.m.daocloud.io`。如需改回 Docker Hub，把该值改为 `docker.io` 或删除 `.env`。直接使用 `docker build` 时可传 `--build-arg BASE_REGISTRY=docker.m.daocloud.io`。
-- B站 / 抖音 Cookie 可以直接在页面「设置」中填写，保存在 `./data/settings.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` 的注释后重启。
+- B站 / 抖音 / 斗鱼 / 虎牙 Cookie 可以直接在页面「设置」中填写，保存在 `./data/settings.json`；也可以取消 compose 中 `BILI_COOKIE` / `DOUYIN_COOKIE` / `DOUYU_COOKIE` / `HUYA_COOKIE` 的注释后重启。
 - 容器启动时会自动修正挂载目录权限并以非 root 用户运行应用。
 - 服务本身没有登录鉴权，不建议直接暴露到公网；如需公网访问，请放在带访问控制的反向代理之后。
 - 停止容器会向应用发送 SIGTERM，应用会先结束正在进行的 ffmpeg 录制，compose 中已预留 15 秒停止时间。
@@ -167,6 +167,8 @@ docker buildx build -f deploy/Dockerfile \
 | `FFMPEG_PATH` | 本机 Windows 路径 | ffmpeg 可执行文件或安装目录 |
 | `BILI_COOKIE` | 空 | B站登录 Cookie 的兜底配置，页面设置留空时使用 |
 | `DOUYIN_COOKIE` | 空 | 抖音 Cookie 的兜底配置，页面设置留空时自动获取 `ttwid` |
+| `DOUYU_COOKIE` | 空 | 斗鱼 Cookie 的兜底配置，页面设置留空时使用；原画被降档时可填写登录 Cookie |
+| `HUYA_COOKIE` | 空 | 虎牙 Cookie 的兜底配置，页面设置留空时使用；虎牙通常不需要 Cookie |
 | `MONITOR_SCAN_INTERVAL_MS` | `5000` | 任务扫描间隔 |
 | `MONITOR_CHECK_INTERVAL_MS` | `30000` | 单个直播间最小检测间隔（代码下限 5 秒） |
 | `MONITOR_START_COOLDOWN_MS` | `30000` | 自动开始录制冷却时间 |
@@ -183,8 +185,10 @@ docker buildx build -f deploy/Dockerfile \
 - 录制文件名：模板默认 `{主播名称}-{日期}-{时间}`，例如 `英雄联盟赛事-20261204-174511.flv`。可用占位符：`{主播名称}`、`{日期}`（yyyyMMdd）、`{时间}`（HHmmss）、`{房间号}`、`{平台}`，扩展名会根据录制格式自动添加；留空恢复默认。
 - B站 Cookie：浏览器登录后，从开发者工具复制完整 Cookie，至少包含 `SESSDATA`。匿名访问通常只能拿到「超清」及以下清晰度。
 - 抖音 Cookie：默认自动访问首页获取 `ttwid`。如果提示风控 / 获取流地址失败，可填写完整浏览器 Cookie。
+- 斗鱼 Cookie：匿名请求一般能取到流；如果原画被降档或提示加密参数失败，可填写浏览器 Cookie（包含 `dy_did` 时优先使用其中的设备 ID）。
+- 虎牙 Cookie：Web 播放器接口通常无需登录；遇到风控或取流失败时再填写浏览器 Cookie。
 
-页面中的 Cookie 优先于环境变量；页面留空时回退到 `BILI_COOKIE` / `DOUYIN_COOKIE`。Cookie 属于敏感信息，配置文件方式建议使用环境变量。
+页面中的 Cookie 优先于环境变量；页面留空时回退到 `BILI_COOKIE` / `DOUYIN_COOKIE` / `DOUYU_COOKIE` / `HUYA_COOKIE`。Cookie 属于敏感信息，配置文件方式建议使用环境变量。
 
 ## 使用说明
 
@@ -254,7 +258,7 @@ data/
 src/main/java/com/zllcy/liverecord
 ├── config/       # 配置属性
 ├── domain/       # 实体与枚举
-├── platform/     # B站 / 抖音接口客户端、链接解析
+├── platform/     # B站 / 抖音 / 斗鱼 / 虎牙接口客户端、链接解析
 ├── repository/   # JSON 文件存储
 ├── service/      # 监控、录制、任务、文件服务
 └── web/          # 页面与 REST API

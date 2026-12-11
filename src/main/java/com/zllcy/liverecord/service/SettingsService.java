@@ -43,6 +43,12 @@ public class SettingsService {
         if (request.douyinCookie() != null) {
             settings.setDouyinCookie(normalizeCookie(request.douyinCookie()));
         }
+        if (request.douyuCookie() != null) {
+            settings.setDouyuCookie(normalizeCookie(request.douyuCookie()));
+        }
+        if (request.huyaCookie() != null) {
+            settings.setHuyaCookie(normalizeCookie(request.huyaCookie()));
+        }
         return toView(store.save(settings));
     }
 
@@ -71,6 +77,20 @@ public class SettingsService {
                 : configured.trim();
     }
 
+    public String douyuCookie() {
+        String configured = store.get().getDouyuCookie();
+        return configured == null || configured.isBlank()
+                ? props.getDouyu().getCookie()
+                : configured.trim();
+    }
+
+    public String huyaCookie() {
+        String configured = store.get().getHuyaCookie();
+        return configured == null || configured.isBlank()
+                ? props.getHuya().getCookie()
+                : configured.trim();
+    }
+
     private SettingsView toView(AppSettings settings) {
         return new SettingsView(
                 settings.getOutputFormat().name(),
@@ -78,8 +98,12 @@ public class SettingsService {
                 RecordingFileNames.effectiveTemplate(settings.getFileNameTemplate()),
                 settings.getBilibiliCookie(),
                 settings.getDouyinCookie(),
+                settings.getDouyuCookie(),
+                settings.getHuyaCookie(),
                 notBlank(props.getBilibili().getCookie()),
-                notBlank(props.getDouyin().getCookie()));
+                notBlank(props.getDouyin().getCookie()),
+                notBlank(props.getDouyu().getCookie()),
+                notBlank(props.getHuya().getCookie()));
     }
 
     private static String normalizeCookie(String value) {

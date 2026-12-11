@@ -15,8 +15,12 @@
     const fileNameTemplate = document.getElementById('setting-file-name-template');
     const bilibiliCookie = document.getElementById('setting-bili-cookie');
     const douyinCookie = document.getElementById('setting-douyin-cookie');
+    const douyuCookie = document.getElementById('setting-douyu-cookie');
+    const huyaCookie = document.getElementById('setting-huya-cookie');
     const bilibiliHint = document.getElementById('setting-bili-hint');
     const douyinHint = document.getElementById('setting-douyin-hint');
+    const douyuHint = document.getElementById('setting-douyu-hint');
+    const huyaHint = document.getElementById('setting-huya-hint');
 
     let loading = false;
 
@@ -42,12 +46,20 @@
             fileNameTemplate.value = settings.fileNameTemplate || '';
             bilibiliCookie.value = settings.bilibiliCookie || '';
             douyinCookie.value = settings.douyinCookie || '';
+            douyuCookie.value = settings.douyuCookie || '';
+            huyaCookie.value = settings.huyaCookie || '';
             bilibiliHint.textContent = '留空时使用环境变量 BILI_COOKIE'
                 + (settings.bilibiliEnvCookie ? '（已配置）' : '（未配置）')
                 + '。原画 / 蓝光通常需要登录 Cookie。';
             douyinHint.textContent = settings.douyinEnvCookie
                 ? '留空时使用环境变量 DOUYIN_COOKIE（已配置），否则自动获取 ttwid。'
                 : '留空时自动获取 ttwid；遇到风控可填写浏览器 Cookie。';
+            douyuHint.textContent = '留空时使用环境变量 DOUYU_COOKIE'
+                + (settings.douyuEnvCookie ? '（已配置）' : '（未配置）')
+                + '。原画被降档时可填写登录 Cookie。';
+            huyaHint.textContent = '留空时使用环境变量 HUYA_COOKIE'
+                + (settings.huyaEnvCookie ? '（已配置）' : '（未配置）')
+                + '；虎牙通常不需要 Cookie。';
         } catch (e) {
             toast(e.message || '读取设置失败', 'error');
         } finally {
@@ -81,7 +93,9 @@
                     outputFormat: outputFormat.value,
                     fileNameTemplate: fileNameTemplate.value,
                     bilibiliCookie: bilibiliCookie.value,
-                    douyinCookie: douyinCookie.value
+                    douyinCookie: douyinCookie.value,
+                    douyuCookie: douyuCookie.value,
+                    huyaCookie: huyaCookie.value
                 }
             });
             toast('设置已保存，新的录制与下一次检测生效');

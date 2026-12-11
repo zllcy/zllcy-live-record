@@ -16,19 +16,29 @@ public class AppSettings {
     /** 留空时回退到环境变量 DOUYIN_COOKIE，或自动获取 ttwid。 */
     private String douyinCookie = "";
 
+    /** 留空时回退到环境变量 DOUYU_COOKIE。 */
+    private String douyuCookie = "";
+
+    /** 留空时回退到环境变量 HUYA_COOKIE。 */
+    private String huyaCookie = "";
+
     public AppSettings() {
     }
 
     public AppSettings(OutputFormat outputFormat, String fileNameTemplate,
-                       String bilibiliCookie, String douyinCookie) {
+                       String bilibiliCookie, String douyinCookie,
+                       String douyuCookie, String huyaCookie) {
         this.outputFormat = outputFormat == null ? OutputFormat.AUTO : outputFormat;
         this.fileNameTemplate = fileNameTemplate == null ? "" : fileNameTemplate;
         this.bilibiliCookie = bilibiliCookie == null ? "" : bilibiliCookie;
         this.douyinCookie = douyinCookie == null ? "" : douyinCookie;
+        this.douyuCookie = douyuCookie == null ? "" : douyuCookie;
+        this.huyaCookie = huyaCookie == null ? "" : huyaCookie;
     }
 
     public AppSettings copy() {
-        return new AppSettings(outputFormat, fileNameTemplate, bilibiliCookie, douyinCookie);
+        return new AppSettings(outputFormat, fileNameTemplate, bilibiliCookie, douyinCookie,
+                douyuCookie, huyaCookie);
     }
 
     public OutputFormat getOutputFormat() {
@@ -61,5 +71,21 @@ public class AppSettings {
 
     public void setDouyinCookie(String douyinCookie) {
         this.douyinCookie = douyinCookie == null ? "" : douyinCookie;
+    }
+
+    public String getDouyuCookie() {
+        return douyuCookie;
+    }
+
+    public void setDouyuCookie(String douyuCookie) {
+        this.douyuCookie = douyuCookie == null ? "" : douyuCookie;
+    }
+
+    public String getHuyaCookie() {
+        return huyaCookie;
+    }
+
+    public void setHuyaCookie(String huyaCookie) {
+        this.huyaCookie = huyaCookie == null ? "" : huyaCookie;
     }
 }

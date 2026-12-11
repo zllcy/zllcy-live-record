@@ -22,6 +22,7 @@ public class RoomUrlParser {
     private static final Pattern URL_PATTERN =
             Pattern.compile("https?://[^\\s\"'<>，。；;]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern DIGITS = Pattern.compile("\\d{1,30}");
+    private static final Pattern ROOM_ID = Pattern.compile("[A-Za-z0-9_]{1,64}");
 
     private final HttpSupport http;
 
@@ -35,6 +36,10 @@ public class RoomUrlParser {
         }
         String text = raw.trim();
         if (DIGITS.matcher(text).matches()) {
+            return text;
+        }
+        // 虎牙支持 lpl 这类字母房间号
+        if (platform == Platform.HUYA && ROOM_ID.matcher(text).matches()) {
             return text;
         }
 
@@ -97,6 +102,34 @@ public class RoomUrlParser {
                 }
                 throw new IllegalArgumentException("无法从链接中识别抖音直播间: " + uri);
             }
+            case DOUYU -> {
+                if (isHost(host, "douyu.com")) {
+                    String roomId = queryParam(uri.getRawQuery(), "rid");
+                    if (isDigits(roomId)) {
+                        return roomId;
+                    }
+                    String fromPath = lastNumericSegment(path);
+                    if (fromPath != null) {
+                        return fromPath;
+                    }
+                }
+                throw new IllegalArgumentException("无法从链接中识别斗鱼直播间: " + uri);
+            }
+            case HUYA -> {
+                if (isHost(host, "huya.com")) {
+                    String roomId = firstMatching(
+                            queryParam(uri.getRawQuery(), "roomid"),
+                            queryParam(uri.getRawQuery(), "rid"));
+                    if (roomId != null) {
+                        return roomId;
+                    }
+                    String fromPath = lastRoomSegment(path);
+                    if (fromPath != null) {
+                        return fromPath;
+                    }
+                }
+                throw new IllegalArgumentException("无法从链接中识别虎牙直播间: " + uri);
+            }
         }
         throw new IllegalArgumentException("不支持的平台");
     }
@@ -123,6 +156,26 @@ public class RoomUrlParser {
             String segment = segments[i].trim();
             if (DIGITS.matcher(segment).matches()) {
                 return segment;
+            }
+        }
+        return null;
+    }
+
+    private static String lastRoomSegment(String path) {
+        String[] segments = path.split("/");
+        for (int i = segments.length - 1; i >= 0; i--) {
+            String segment = segments[i].trim();
+            if (ROOM_ID.matcher(segment).matches()) {
+                return segment;
+            }
+        }
+        return null;
+    }
+
+    private static String firstMatching(String... values) {
+        for (String value : values) {
+            if (value != null && ROOM_ID.matcher(value.trim()).matches()) {
+                return value.trim();
             }
         }
         return null;

@@ -3,6 +3,13 @@
 
     const { api, esc, spinner, fmtTime, fmtDuration, fmtSize, toast, confirmAction } = window.LiveRec;
 
+    const PLATFORM_CLASSES = {
+        BILIBILI: 'bili',
+        DOUYIN: 'douyin',
+        DOUYU: 'douyu',
+        HUYA: 'huya'
+    };
+
     const tbody = document.getElementById('file-tbody');
     const platformFilter = document.getElementById('filter-platform');
     const statusFilter = document.getElementById('filter-status');
@@ -189,7 +196,7 @@
     }
 
     function renderRow(file) {
-        const platformClass = file.platform === 'BILIBILI' ? 'bili' : 'douyin';
+        const platformClass = PLATFORM_CLASSES[file.platform] || 'douyin';
         const busy = deleting.has(file.id);
         const checked = selected.has(file.id);
         const selectable = isSelectable(file);

@@ -29,6 +29,9 @@ class RoomUrlParserTest {
     void parsesPlainRoomId() {
         assertEquals("6", parser.parse(Platform.BILIBILI, "6"));
         assertEquals("369324308707", parser.parse(Platform.DOUYIN, " 369324308707 "));
+        assertEquals("9999", parser.parse(Platform.DOUYU, " 9999 "));
+        assertEquals("660000", parser.parse(Platform.HUYA, "660000"));
+        assertEquals("lpl", parser.parse(Platform.HUYA, "lpl"));
     }
 
     @Test
@@ -46,6 +49,26 @@ class RoomUrlParserTest {
         assertEquals("888", parser.parse(Platform.DOUYIN,
                 "https://www.douyin.com/follow?web_rid=888&from=web_code_link"));
         assertEquals("999", parser.parse(Platform.DOUYIN, "live.douyin.com/999"));
+    }
+
+    @Test
+    void parsesDouyuLinks() {
+        assertEquals("9999", parser.parse(Platform.DOUYU, "https://www.douyu.com/9999"));
+        assertEquals("9999", parser.parse(Platform.DOUYU, "https://www.douyu.com/9999?dyshid=abc"));
+        assertEquals("888", parser.parse(Platform.DOUYU,
+                "https://www.douyu.com/topic/xxx?rid=888"));
+        assertEquals("666", parser.parse(Platform.DOUYU, "douyu.com/666"));
+    }
+
+    @Test
+    void parsesHuyaLinks() {
+        assertEquals("660000", parser.parse(Platform.HUYA, "https://www.huya.com/660000"));
+        assertEquals("660000", parser.parse(Platform.HUYA,
+                "https://www.huya.com/660000?shareid=123456"));
+        assertEquals("lpl", parser.parse(Platform.HUYA, "https://www.huya.com/lpl"));
+        assertEquals("777", parser.parse(Platform.HUYA,
+                "https://www.huya.com/g?roomid=777"));
+        assertEquals("888", parser.parse(Platform.HUYA, "m.huya.com/888"));
     }
 
     @Test
@@ -70,6 +93,10 @@ class RoomUrlParserTest {
                 () -> parser.parse(Platform.DOUYIN, "https://live.bilibili.com/6"));
         assertThrows(IllegalArgumentException.class,
                 () -> parser.parse(Platform.BILIBILI, "https://example.com/live/123"));
+        assertThrows(IllegalArgumentException.class,
+                () -> parser.parse(Platform.DOUYU, "https://www.huya.com/660000"));
+        assertThrows(IllegalArgumentException.class,
+                () -> parser.parse(Platform.HUYA, "https://www.douyu.com/9999"));
         assertThrows(IllegalArgumentException.class,
                 () -> parser.parse(Platform.BILIBILI, "not a room"));
         assertThrows(IllegalArgumentException.class,

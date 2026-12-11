@@ -26,6 +26,8 @@ public class AppProperties {
     private final MonitorOptions monitor = new MonitorOptions();
     private final BilibiliOptions bilibili = new BilibiliOptions();
     private final DouyinOptions douyin = new DouyinOptions();
+    private final DouyuOptions douyu = new DouyuOptions();
+    private final HuyaOptions huya = new HuyaOptions();
     private final RecordingOptions recording = new RecordingOptions();
 
     public String getDataDir() {
@@ -66,6 +68,14 @@ public class AppProperties {
 
     public DouyinOptions getDouyin() {
         return douyin;
+    }
+
+    public DouyuOptions getDouyu() {
+        return douyu;
+    }
+
+    public HuyaOptions getHuya() {
+        return huya;
     }
 
     public RecordingOptions getRecording() {
@@ -149,6 +159,50 @@ public class AppProperties {
 
     public static class DouyinOptions {
         /** 手动指定的抖音 Cookie；为空时程序会自动获取 ttwid。 */
+        private String cookie = "";
+        private String userAgent = DEFAULT_USER_AGENT;
+
+        public String getCookie() {
+            return cookie;
+        }
+
+        public void setCookie(String cookie) {
+            this.cookie = cookie;
+        }
+
+        public String getUserAgent() {
+            return userAgent;
+        }
+
+        public void setUserAgent(String userAgent) {
+            this.userAgent = userAgent;
+        }
+    }
+
+    public static class DouyuOptions {
+        /** 斗鱼登录 Cookie；匿名访问原画可能被降档。 */
+        private String cookie = "";
+        private String userAgent = DEFAULT_USER_AGENT;
+
+        public String getCookie() {
+            return cookie;
+        }
+
+        public void setCookie(String cookie) {
+            this.cookie = cookie;
+        }
+
+        public String getUserAgent() {
+            return userAgent;
+        }
+
+        public void setUserAgent(String userAgent) {
+            this.userAgent = userAgent;
+        }
+    }
+
+    public static class HuyaOptions {
+        /** 虎牙 Cookie，通常不需要，遇到风控时可填写浏览器 Cookie。 */
         private String cookie = "";
         private String userAgent = DEFAULT_USER_AGENT;
 

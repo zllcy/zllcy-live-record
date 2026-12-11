@@ -13,5 +13,11 @@ public record SettingsUpdateRequest(
         String bilibiliCookie,
 
         @Size(max = 8192, message = "抖音 Cookie 内容过长")
-        String douyinCookie) {
+        String douyinCookie,
+
+        @Size(max = 8192, message = "斗鱼 Cookie 内容过长")
+        String douyuCookie,
+
+        @Size(max = 8192, message = "虎牙 Cookie 内容过长")
+        String huyaCookie) {
 }

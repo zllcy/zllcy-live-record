@@ -11,7 +11,7 @@
     <section class="page-head">
         <div>
             <h1>任务监控</h1>
-            <p class="muted page-desc">添加 B站 / 抖音直播间，开播后自动录制，文件原样保存为 FLV / TS。</p>
+            <p class="muted page-desc">添加 B站 / 抖音 / 斗鱼 / 虎牙直播间，开播后自动录制，文件原样保存为 FLV / TS。</p>
         </div>
         <div class="head-actions">
             <span class="refresh-hint" id="refresh-hint"></span>
@@ -70,13 +70,15 @@
                 <select id="task-platform">
                     <option value="BILIBILI">B站</option>
                     <option value="DOUYIN">抖音</option>
+                    <option value="DOUYU">斗鱼</option>
+                    <option value="HUYA">虎牙</option>
                 </select>
             </div>
             <div class="form-row" id="room-row">
                 <label for="task-room">直播间</label>
                 <input id="task-room" autocomplete="off"
                        placeholder="粘贴直播间链接或输入房间号，例如 https://live.bilibili.com/6">
-                <p class="hint">支持完整链接、短链接（b23.tv / v.douyin.com）和纯数字房间号。</p>
+                <p class="hint">支持完整链接、短链接（b23.tv / v.douyin.com）和房间号；虎牙可使用数字或字母房间号。</p>
             </div>
             <div class="form-row">
                 <label for="task-quality">清晰度</label>

@@ -24,6 +24,10 @@ services:
       # BILI_COOKIE: ""
       # 抖音 Cookie，留空时自动获取 ttwid
       # DOUYIN_COOKIE: ""
+      # 斗鱼 Cookie，页面设置留空时使用
+      # DOUYU_COOKIE: ""
+      # 虎牙 Cookie，页面设置留空时使用
+      # HUYA_COOKIE: ""
     volumes:
       # JSON 数据、录制文件与预览缓存都保存在项目根目录的 data/ 中
       - ../data:/app/data

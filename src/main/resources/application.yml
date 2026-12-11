@@ -40,6 +40,12 @@ app:
   douyin:
     # 留空会自动获取 ttwid；接口风控严重时可以手动配置浏览器 Cookie
     cookie: ${DOUYIN_COOKIE:}
+  douyu:
+    # 斗鱼登录 Cookie；匿名访问原画可能被降档
+    cookie: ${DOUYU_COOKIE:}
+  huya:
+    # 虎牙 Cookie，通常不需要；遇到风控时可配置浏览器 Cookie
+    cookie: ${HUYA_COOKIE:}
   recording:
     stop-grace-ms: ${RECORDING_STOP_GRACE_MS:8000}
 

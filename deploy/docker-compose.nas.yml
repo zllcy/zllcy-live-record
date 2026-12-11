@@ -22,6 +22,10 @@ services:
       # - BILI_COOKIE=
       # 抖音 Cookie，留空时自动获取 ttwid
       # - DOUYIN_COOKIE=
+      # 斗鱼 Cookie，页面设置留空时使用
+      # - DOUYU_COOKIE=
+      # 虎牙 Cookie，页面设置留空时使用
+      # - HUYA_COOKIE=
     restart: unless-stopped
     stop_grace_period: 15s
     logging:
