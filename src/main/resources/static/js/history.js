@@ -209,8 +209,10 @@
             + '<td class="select-cell"><input type="checkbox" class="row-select" data-id="' + esc(file.id) + '"'
             + (checked ? ' checked' : '') + (selectable ? '' : ' disabled') + ' aria-label="选择此文件"></td>'
             + '<td class="muted nowrap">' + fmtTime(file.startedAt) + '</td>'
-            + '<td><div class="line1">' + esc(file.streamerName)
-            + ' <span class="platform-tag ' + platformClass + '">' + esc(file.platformLabel) + '</span></div>'
+            + '<td><div class="line1 file-streamer">'
+            + '<span class="file-streamer-name" title="' + esc(file.streamerName) + '">'
+            + esc(file.streamerName) + '</span>'
+            + '<span class="platform-tag ' + platformClass + '">' + esc(file.platformLabel) + '</span></div>'
             + '<div class="line2 ellipsis" title="' + esc(file.folder || '录制根目录') + '">'
             + esc(file.folder || '录制根目录') + '</div></td>'
             + '<td><div class="line1 ellipsis" title="' + esc(file.fileName) + '">'

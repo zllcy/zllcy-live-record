@@ -57,7 +57,7 @@ textarea {
 }
 
 .container {
-    width: min(1200px, calc(100% - 40px));
+    width: min(1440px, calc(100% - 40px));
     margin: 0 auto;
 }
 
@@ -273,18 +273,81 @@ main.container {
 table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
 }
 
+/* 固定列宽：超长的主播名 / 文件名只在单元格内省略，不再撑宽表格 */
 .task-table {
     min-width: 900px;
+}
+
+.task-table .status-col {
+    width: 156px;
+}
+
+.task-table .quality-col {
+    width: 88px;
+}
+
+.task-table .auto-col {
+    width: 96px;
+}
+
+.task-table .checked-col {
+    width: 160px;
+}
+
+/* 宽屏下按比例分配列宽，避免「直播间」列独占剩余空间 */
+@media (min-width: 1280px) {
+    .task-table th:first-child {
+        /* 约三分之一，与第二张「正在直播」统计卡片的左边缘对齐 */
+        width: 33.7%;
+    }
+
+    .task-table .status-col {
+        width: 12.5%;
+    }
+
+    .task-table .quality-col {
+        width: 8%;
+    }
+
+    .task-table .auto-col {
+        width: 8.5%;
+    }
+
+    .task-table .checked-col {
+        width: 15%;
+    }
+
+    /* 文件名通常比主播名长，让「文件」列获得更多剩余空间，收窄两列之间的空白 */
+    .file-table .streamer-col {
+        width: 19%;
+    }
 }
 
 .file-table {
     min-width: 1040px;
 }
 
+.file-table .started-col {
+    width: 160px;
+}
+
+.file-table .duration-col {
+    width: 88px;
+}
+
+.file-table .size-col {
+    width: 92px;
+}
+
+.file-table .status-col {
+    width: 92px;
+}
+
 .file-table .actions-col {
-    width: 196px;
+    width: 212px;
 }
 
 .file-table .select-col,
@@ -406,7 +469,7 @@ tbody tr.row-disabled {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    min-width: 280px;
+    min-width: 0;
 }
 
 .avatar {
@@ -438,22 +501,39 @@ tbody tr.row-disabled {
 }
 
 .room-main {
+    flex: 1;
     min-width: 0;
+    overflow: hidden;
 }
 
 .room-name {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
     font-weight: 600;
     line-height: 1.4;
 }
 
+.room-display-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-name .platform-tag,
+.room-name .mini-tag {
+    flex: none;
+}
+
 .room-sub {
     margin-top: 1px;
+    overflow: hidden;
     color: var(--muted);
     font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .room-sub a {
@@ -466,7 +546,7 @@ tbody tr.row-disabled {
 
 .room-title {
     display: block;
-    max-width: 380px;
+    max-width: 100%;
     margin-top: 2px;
     overflow: hidden;
     color: #475569;
@@ -477,7 +557,7 @@ tbody tr.row-disabled {
 
 .remark {
     display: block;
-    max-width: 380px;
+    max-width: 100%;
     margin-top: 2px;
     overflow: hidden;
     color: var(--muted);
@@ -1465,6 +1545,24 @@ select option {
     font-weight: 600;
 }
 
+.file-streamer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.file-streamer-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-streamer .platform-tag {
+    flex: none;
+}
+
 .line2 {
     margin-top: 1px;
     color: var(--muted);
@@ -1472,7 +1570,7 @@ select option {
 }
 
 .ellipsis {
-    max-width: 340px;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

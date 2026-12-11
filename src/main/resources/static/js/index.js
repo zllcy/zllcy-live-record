@@ -180,6 +180,7 @@
         const sub = '<a href="' + esc(roomUrl) + '" target="_blank" rel="noopener noreferrer">'
             + esc(task.roomId) + '</a>'
             + (task.streamerName && task.name ? ' · ' + esc(task.streamerName) : '');
+        const subText = task.roomId + (task.streamerName && task.name ? ' · ' + task.streamerName : '');
         const title = task.title
             ? '<span class="room-title" title="' + esc(task.title) + '">' + esc(task.title) + '</span>'
             : '';
@@ -213,8 +214,9 @@
             + '<td><div class="room-cell">'
             + '<div class="avatar">' + cover + '</div>'
             + '<div class="room-main">'
-            + '<div class="room-name">' + esc(task.displayName) + ' ' + tag + manualTag + '</div>'
-            + '<div class="room-sub">' + sub + '</div>'
+            + '<div class="room-name"><span class="room-display-name" title="' + esc(task.displayName) + '">'
+            + esc(task.displayName) + '</span>' + tag + manualTag + '</div>'
+            + '<div class="room-sub" title="' + esc(subText) + '">' + sub + '</div>'
             + title + remark
             + '</div></div></td>'
             + '<td>' + statusBadges(task) + '</td>'
