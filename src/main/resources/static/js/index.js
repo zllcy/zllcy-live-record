@@ -405,7 +405,7 @@
         if (action === 'stop') {
             const confirmed = await confirmAction({
                 title: '停止录制',
-                message: '确定停止当前录制吗？已录制的文件会保留。',
+                message: '确定停止当前录制吗？停止后会同时关闭该任务的自动录制，已录制的文件会保留。',
                 confirmText: '停止录制',
                 danger: false
             });
@@ -414,7 +414,7 @@
             }
             await performTaskAction(task, 'stop', function () {
                 return api('/api/tasks/' + id + '/stop', { method: 'POST' });
-            }, '已停止录制');
+            }, '已停止录制，自动录制已关闭');
             return;
         }
     });

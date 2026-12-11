@@ -200,14 +200,16 @@ public class TaskService {
     }
 
     /**
-     * 手动停止当前录制。只结束本次录制，不改变自动录制开关；
-     * 是否在下一次检测时自动开录由「自动录制」开关决定。
+     * 手动停止当前录制，同时关闭自动录制，避免下一次检测立即重新开录。
      */
     public TaskView stopRecording(long id) {
         RecordTask task = requireTask(id);
         if (!recordingManager.isRecording(id)) {
             throw new ApiException(HttpStatus.CONFLICT, "当前没有进行中的录制");
         }
+        // 先持久化开关，确保停止后定时检测不会再自动拉起录制
+        task.setAutoRecord(false);
+        taskRepository.save(task);
         recordingManager.stop(id, StopReason.MANUAL);
         return toView(task);
     }
