@@ -11,6 +11,7 @@
 
     const form = document.getElementById('settings-form');
     const submit = document.getElementById('settings-submit');
+    const versionLabel = document.getElementById('settings-version');
     const outputFormat = document.getElementById('setting-output-format');
     const fileNameTemplate = document.getElementById('setting-file-name-template');
     const bilibiliCookie = document.getElementById('setting-bili-cookie');
@@ -41,7 +42,14 @@
         }
         loading = true;
         try {
-            const settings = await api('/api/settings');
+            const [settings, system] = await Promise.all([
+                api('/api/settings'),
+                // 版本信息只用于展示，获取失败不应影响设置表单
+                api('/api/system').catch(function () { return null; })
+            ]);
+            if (system && system.version) {
+                versionLabel.textContent = '版本 ' + system.version;
+            }
             outputFormat.value = settings.outputFormat;
             fileNameTemplate.value = settings.fileNameTemplate || '';
             bilibiliCookie.value = settings.bilibiliCookie || '';

@@ -1196,9 +1196,16 @@ tbody tr.row-disabled {
 
 .modal-foot {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: 10px;
     padding-top: 6px;
+}
+
+.modal-version {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 12px;
 }
 
 body.modal-open {
