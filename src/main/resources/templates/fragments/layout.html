@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title}">任务监控</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg(v=3)}">
-    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/favicon-32.png(v=3)}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg(v=4)}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/favicon-32.png(v=4)}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <script th:src="@{/js/common.js}" defer></script>
     <script th:src="@{/js/settings.js}" defer></script>
@@ -15,7 +15,7 @@
 <header class="topbar" th:fragment="nav(active)">
     <div class="container topbar-inner">
         <a class="brand" th:href="@{/}">
-            <span class="brand-mark">Z</span>
+            <img class="brand-mark" th:src="@{/favicon.svg(v=4)}" width="30" height="30" alt="">
             <span class="brand-text">直播录制</span>
         </a>
         <nav class="nav">

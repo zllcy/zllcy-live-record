@@ -1,10 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" role="img" aria-label="直播录制">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="直播录制">
     <defs>
-        <linearGradient id="brand-gradient" x1="0" y1="0" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#4f6bff"/>
-            <stop offset="1" stop-color="#8b5cf6"/>
+        <linearGradient id="brand-gradient" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#1a8052"/>
+            <stop offset="1" stop-color="#0b4a2e"/>
         </linearGradient>
     </defs>
-    <rect width="30" height="30" rx="9" fill="url(#brand-gradient)"/>
-    <path d="M9.5 9.5H20.5V11.8L14 18.2H20.5V20.5H9.5V18.2L16 11.8H9.5Z" fill="#ffffff"/>
+    <rect width="256" height="256" rx="60" fill="url(#brand-gradient)"/>
+    <rect x="46" y="80" width="120" height="100" rx="24" fill="#ffffff"/>
+    <path d="M174 115L199 97L208 101L208 159L199 163L174 145Z"
+          fill="#ffffff" stroke="#ffffff" stroke-width="12" stroke-linejoin="round"/>
+    <circle cx="106" cy="130" r="23" fill="#ff3b30"/>
 </svg>

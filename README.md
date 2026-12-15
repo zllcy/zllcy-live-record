@@ -1,12 +1,31 @@
-# 直播录制
+<p align="center">
+  <img src="docs/images/logo.png" width="88" alt="ZLLCY LIVE RECORD 应用图标">
+</p>
 
-> 基于 Spring Boot 3 + JDK 21 的 B站 / 抖音 / 斗鱼 / 虎牙直播监控与录制服务，前后端不分离，开箱即用。
+<h1 align="center">ZLLCY LIVE RECORD</h1>
+
+<p align="center">
+  基于 Spring Boot 3 + JDK 21 的直播监控与录制服务<br>
+  B站 / 抖音 / 斗鱼 / 虎牙 · 开播自动检测 · ffmpeg 无损录制 · 在线预览
+</p>
+
+<p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
+  <img alt="Spring Boot 3.5.16" src="https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?style=flat-square&logo=springboot&logoColor=white">
+  <img alt="Maven 3.6.3+" src="https://img.shields.io/badge/Maven-3.6.3%2B-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
+  <img alt="ffmpeg" src="https://img.shields.io/badge/ffmpeg-required-007808?style=flat-square&logo=ffmpeg&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white">
+</p>
+
+前后端不分离的单体服务，内置 Thymeleaf 页面，开箱即用：添加直播间后按间隔检测开播状态，开播后自动调用 ffmpeg 录制（`-c copy`，无需转码），支持任务启停、清晰度与备注设置、按文件夹浏览录制文件、在线预览、下载与批量删除。既可以直接 `java -jar` 运行，也提供内置 ffmpeg 的 Docker 镜像，方便部署到 NAS。
 
 ## 界面预览
 
 | 任务监控 | 添加任务 |
 | :---: | :---: |
-| ![任务监控](docs/images/task-monitor.png) | ![添加任务](docs/images/add-task.png) |
+| <img src="docs/images/task-monitor.png" width="400" alt="ZLLCY LIVE RECORD 任务监控页面"> | <img src="docs/images/add-task.png" width="400" alt="ZLLCY LIVE RECORD 添加任务弹窗"> |
+
+<p align="center"><sub>任务监控与添加任务界面，录制状态与时长实时刷新</sub></p>
 
 ## 功能
 
