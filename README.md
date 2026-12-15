@@ -293,7 +293,7 @@ deploy/
 
 ## 容器化说明
 
-- 运行镜像基于 `eclipse-temurin:21-jre-jammy`，通过 apt 安装 ffmpeg，`FFMPEG_PATH` 默认为 `/usr/bin/ffmpeg`。
+- 运行镜像基于 `eclipse-temurin:21-jre-noble`（Ubuntu 24.04 LTS），通过 apt 安装 ffmpeg，`FFMPEG_PATH` 默认为 `/usr/bin/ffmpeg`。
 - 构建阶段使用 Maven 官方镜像，首次构建需要下载依赖，之后可复用 Docker 层缓存。
 - `/app/data` 通过 volume 持久化；备份时复制宿主机对应的 `data/` 目录即可。
 - 时区默认 `Asia/Shanghai`，可在 compose 中修改 `TZ`。

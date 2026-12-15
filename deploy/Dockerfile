@@ -13,7 +13,7 @@ COPY src ./src
 RUN mvn -B -q -DskipTests package
 
 # ---------- 运行阶段 ----------
-FROM ${BASE_REGISTRY}/library/eclipse-temurin:21-jre-jammy
+FROM ${BASE_REGISTRY}/library/eclipse-temurin:21-jre-noble
 
 LABEL org.opencontainers.image.title="zllcy-live-record" \
       org.opencontainers.image.description="Bilibili / Douyin live recording service" \
